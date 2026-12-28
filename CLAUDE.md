@@ -87,4 +87,5 @@ recordings, commit messages and PR text) must be invented for the purpose:
 - `docs/architecture.md` — read before adding new modules or changing project structure
 - `docs/development.md` — read for environment setup, debugging, or common tasks, and its "Measure first" section before changing a screen's reads, a list endpoint or a write
 - `docs/api.md` — API endpoint reference
+- `docs/technical/stack.md` — what was decided and why, including how audio is made; read before audio work
 - `docs/box-operations.md` — read before deploying to or debugging the Amp Box deployment

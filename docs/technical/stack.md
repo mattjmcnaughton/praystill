@@ -1,0 +1,37 @@
+# Stack decisions
+
+Agreed on 2026-12-28, except where marked open. Praystill is built and deployed the way
+[Koach](https://github.com/mattjmcnaughton/koach) is.
+
+| Part | Choice |
+| --- | --- |
+| App | A web app added to the iPhone home screen: React, TypeScript, Vite, Tailwind, TanStack Router and Query |
+| Server | FastAPI |
+| Database | Postgres on Neon, direct endpoint, `ssl=verify-full`. `praystill_owner` migrates from an orb; `praystill_app` is the only credential on the Box |
+| Sign-in | Auth0, with an email allowlist |
+| Hosting | The Amp Box `mattjmcnaughton/apps`, at `praystill.mattjmcnaughton.com` |
+| Scripture | The Berean Standard Bible (public domain), loaded into Postgres once |
+| Telemetry | None for now; examen notes are private |
+
+## Audio
+
+- **Record once.** Only spoken words are recorded; silence and bells are added when a
+  prayer is put together. A passage is recorded the first time someone chooses it.
+- **Files on the Box, index in Neon.** Recordings go in the deployment's data directory,
+  which survives redeploys. A row holds each one's voice, settings, exact text, word
+  times and cost.
+- **One reader per lectio.** The same recording is read four times with growing pauses.
+- **One audio file per prayer.** An iPhone stops sound a page makes live when it locks,
+  but keeps playing a file, so each prayer is stitched into one file and the screen
+  follows its position.
+- **ffmpeg is installed on the Box** (Ubuntu's package, with `rubberband`), not shipped in
+  the release. A replacement Box needs it installed again.
+
+[The voice lab](../../tools/voice-lab/README.md) records what we learned about voices.
+
+## Open
+
+- **Does sound survive a locked iPhone for a full-length prayer?** Not tested yet. If it
+  does not, wrap the same app with Capacitor for Apple's background audio setting.
+- **One OpenRouter key with a monthly limit, or one per person as Koach has?** One key
+  assumes a single user.

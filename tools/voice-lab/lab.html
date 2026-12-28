@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice lab</title>
+<style>
+@font-face { font-family: Franklin; src: url(/font.woff2) format("woff2"); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { --ink: #191713; --dim: #3b3832; --rule: rgb(25 23 19 / .3); font: 400 1rem/1.5 Franklin, system-ui, sans-serif; color: var(--ink);
+  background: #b7b4ab url(/wall-shade.webp) center / cover fixed; min-height: 100vh; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; padding: 0; text-align: left; }
+button:disabled { cursor: default; opacity: .55; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+main { max-width: 72rem; margin: auto; padding: 1.5rem 2rem 4rem; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1.25rem; }
+h1 { font-size: 1rem; font-weight: 600; }
+h2 { font-size: 1.25rem; font-weight: 500; line-height: 1.3; margin-bottom: 1rem; }
+.dim { color: var(--dim); }
+.num { font-variant-numeric: tabular-nums; }
+
+#stage { background: #d9d0bb url(/wall-sun.webp) center / cover; padding: clamp(1.5rem, 4vw, 3.5rem); }
+#reading { font-size: clamp(1.4rem, 3vw, 2.1rem); font-weight: 350; line-height: 1.45; letter-spacing: -.01em; max-width: 34ch; min-height: 5.8em; text-wrap: pretty; }
+#reading.long { font-size: 1.2rem; max-width: 62ch; }
+#reading span { transition: opacity .35s; }
+#reading.on span { opacity: .5; }
+#reading.on span.said { opacity: 1; }
+#strip { position: relative; height: 44px; margin-top: 1.5rem; }
+#strip .bars { position: absolute; inset: 15px 0; opacity: .32; }
+#strip .bars.done { opacity: 1; clip-path: inset(0 calc(100% - var(--at, 0%)) 0 0); }
+#strip i { position: absolute; top: 0; bottom: 0; background: var(--ink); }
+#seek { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+#strip:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-top: .5rem; }
+.transport p { flex: 1 1 14rem; }
+.solid { background: var(--ink); color: #f1ebdd; min-height: 48px; padding: 0 1.5rem; font-weight: 500; text-align: center; }
+#play { min-width: 7rem; }
+.sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 3rem; margin-top: 1.5rem; max-width: 44rem; }
+.sliders label { display: block; }
+.sliders span { display: flex; justify-content: space-between; gap: .5rem; }
+.sliders b { white-space: nowrap; }
+input[type=range]:not(#seek) { width: 100%; height: 44px; accent-color: var(--ink); display: block; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 3.5rem; margin-top: 2.5rem; }
+.field { display: block; margin-bottom: 1rem; }
+.field > span { display: block; color: var(--dim); margin-bottom: .25rem; }
+select, input[type=number], textarea { width: 100%; min-height: 44px; border: 1px solid var(--rule); border-radius: 0; background: rgb(255 252 244 / .35); padding: .5rem .7rem; }
+textarea { min-height: 9rem; resize: vertical; line-height: 1.55; display: block; }
+.ref { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 6rem 6rem; gap: .6rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.samples { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-bottom: .75rem; }
+.samples button { min-height: 44px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+#record { width: 100%; margin-top: .25rem; }
+#note { margin-top: .6rem; min-height: 1.5rem; }
+#note.bad { font-weight: 600; }
+.group { margin-bottom: 1.75rem; }
+.group > p { padding-bottom: .4rem; border-bottom: 1px solid var(--rule); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.take { display: flex; justify-content: space-between; gap: 1rem; align-items: center; width: 100%; min-height: 48px; }
+.take:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.take b { font-weight: 500; }
+.take[aria-pressed=true] { background: var(--ink); color: #f1ebdd; padding: 0 .75rem; }
+.take[aria-pressed=true] .dim { color: #cbc5b9; }
+@media (max-width: 760px) {
+  main { padding: 1rem 0 3rem; }
+  header, .cols { padding: 0 1.25rem; }
+  .cols { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; margin-top: 2rem; }
+  .sliders { gap: 1rem 1.5rem; }
+  .ref { grid-template-columns: 1fr 1fr 1fr; }
+  .ref .field:first-child { grid-column: 1 / -1; margin-bottom: 0; }
+  input, select, textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<main>
+  <header><h1>Voice lab</h1><p id="spent" class="dim num"></p></header>
+
+  <section id="stage" aria-label="Listen">
+    <p id="reading">Choose a passage and a voice below, then record it.</p>
+    <div id="player" hidden>
+      <div id="strip"><div class="bars"></div><div class="bars done"></div><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the reading"></div>
+      <div class="transport"><button id="play" class="solid">Play</button><p id="facts" class="num"></p></div>
+    </div>
+    <div class="sliders">
+      <label><span>Reading speed <b id="rateOut" class="num"></b></span><input id="rate" type="range" min="70" max="100" step="5" value="90"></label>
+      <label><span>Added silence <b id="gapOut" class="num"></b></span><input id="gap" type="range" min="0" max="5" step="0.5" value="1.5"></label>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>Record something new</h2>
+      <div class="samples" id="samples"></div>
+      <div class="ref">
+        <label class="field"><span>Book</span><select id="book"></select></label>
+        <label class="field"><span>Chapter</span><input id="ch" type="number" min="1" value="130" inputmode="numeric"></label>
+        <label class="field"><span>From verse</span><input id="from" type="number" min="1" value="5" inputmode="numeric"></label>
+        <label class="field"><span>To verse</span><input id="to" type="number" min="1" value="6" inputmode="numeric"></label>
+      </div>
+      <label class="field"><span>Words to read (edit them or type your own)</span><textarea id="text"></textarea></label>
+      <div class="pair">
+        <label class="field"><span>Model</span><select id="model"></select></label>
+        <label class="field"><span>Voice</span><select id="voice"></select></label>
+      </div>
+      <label class="field" id="tagField"><span>Delivery</span><select id="tag"></select></label>
+      <button id="record" class="solid">Record</button>
+      <p id="note" role="status"></p>
+    </section>
+    <section>
+      <h2>Saved recordings</h2>
+      <div id="takes"></div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+const tidy = s => s.replace(/\s+/g, ' ').trim()
+const cents = c => c < .0005 ? 'under 0.1¢' : (c * 100).toFixed(1) + '¢'
+const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
+const SAMPLES = [
+  ['Psalm 130', 'PSA', 130, 5, 6], ['1 Kings 19', '1KI', 19, 11, 12], ['John 15', 'JHN', 15, 4, 5],
+  ['Examen prompt', 'Let the day come back to you, from the moment you woke. Where did you notice something good? Stay with it for a while.'],
+  ['Prayer opening', 'Find a comfortable place to sit. Let your shoulders fall. Breathe in slowly, and breathe out. You are already in the presence of God.'],
+]
+const RATE = 44100
+const audio = new Audio()
+let config, take = null, mix = null, turn = 0, lookup = 0, busy = false
+
+async function api(path, body) {
+  let r, d
+  try {
+    r = await fetch(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    d = await r.json()
+  } catch { throw new Error('The lab did not answer. Check your connection and try again.') }
+  if (!r.ok) throw new Error(d.error || 'That did not work. Try again.')
+  return d
+}
+function say(text, bad = false) { $('note').textContent = text; $('note').className = bad ? 'bad' : 'dim' }
+
+function voiceName(v) {
+  const k = v.match(/^([ab])([fm])_(.+)$/)
+  if (k) return `${k[3][0].toUpperCase() + k[3].slice(1)} (${k[1] === 'a' ? 'American' : 'British'} ${k[2] === 'f' ? 'woman' : 'man'})`
+  const s = v.replace(/^English_/, '').replace(/_\d+$/, '').replace(/[_-]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+  return s[0].toUpperCase() + s.slice(1)
+}
+
+/* Playback: the recording is cut at phrase ends and joined with silence into one WAV. */
+function wav(samples) {
+  const b = new DataView(new ArrayBuffer(44 + samples.length * 2))
+  const str = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)))
+  str(0, 'RIFF'); b.setUint32(4, 36 + samples.length * 2, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true)
+  b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, RATE, true); b.setUint32(28, RATE * 2, true)
+  b.setUint16(32, 2, true); b.setUint16(34, 16, true); str(36, 'data'); b.setUint32(40, samples.length * 2, true)
+  samples.forEach((s, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true))
+  return new Blob([b], { type: 'audio/wav' })
+}
+// Word timings can be off by half a second, so look around each phrase end for a real silence, preferring long and
+// close ones. A "t" or "k" goes quiet for under 80 ms. No silence means the voice ran on: leave it alone.
+function quiet(pcm, near, rate) {
+  const hop = 220, level = (a, n) => { let s = 0; for (let i = a; i < a + n; i++) s += (pcm[i] || 0) ** 2; return Math.sqrt(s / n) }
+  const floor = level(0, pcm.length) * .08
+  let run = 0, best = -9, at = 0
+  for (let i = Math.max(0, Math.round((near - .65 / rate) * RATE)); i < (near + .65 / rate) * RATE; i += hop) {
+    run = level(i, hop) < floor ? run + 1 : 0
+    const long = run * hop / RATE, mid = (i + hop) / RATE - long / 2, score = long - Math.abs(mid - near) * .3
+    if (long >= .08 / rate && score > best) { best = score; at = mid }
+  }
+  return at
+}
+function compose(pcm, t, rate, gap) {
+  const said = t.text.split(' '), length = pcm.length / RATE
+  const words = t.words && t.words.map(([a, b]) => [a / rate, b / rate])
+  const cuts = []
+  if (words) for (let i = 0; i < words.length - 1; i++)
+    if (/[,;:.?!—][”’"')]*$/.test(said[i])) {
+      const at = quiet(pcm, (words[i][1] + words[i + 1][0]) / 2, rate)
+      if (at > (cuts.at(-1)?.[1] ?? 0) + .1) cuts.push([i, at])
+    }
+  const out = new Float32Array(pcm.length + Math.round(cuts.length * gap * RATE))
+  const times = [], bars = []
+  let from = 0, first = 0
+  ;[...cuts, [said.length - 1, length]].forEach(([last, at], n) => {
+    const a = Math.round(from * RATE), z = Math.min(pcm.length, Math.round(at * RATE)), shift = Math.round(n * gap * RATE)
+    const fade = Math.min(220, (z - a) >> 1)  // 5 ms, so a cut never clicks
+    for (let i = a; i < z; i++) out[i + shift] = pcm[i] * Math.min(1, (i - a + 1) / fade, (z - i) / fade)
+    if (words) {
+      for (let i = first; i <= last; i++) times.push(words[i].map(x => x + n * gap))
+      bars.push([times[first][0], times[last][1]])
+    } else bars.push([0, length])
+    from = at; first = last + 1
+  })
+  return { out, times, bars, cuts, length: out.length / RATE }
+}
+async function load(autoplay) {
+  const mine = ++turn, t = take, rate = +$('rate').value, gap = +$('gap').value
+  const resume = mix && mix.id === t.id && !audio.ended ? mix.times.filter(w => w[0] <= audio.currentTime + .05).length - 1 : 0
+  if (!autoplay) audio.pause()
+  $('play').disabled = true
+  try {
+    if (!t.pcm || t.pcmRate !== rate) {
+      const r = await fetch(`/audio/${t.id}.mp3?rate=${rate}`)
+      if (!r.ok) throw new Error('This recording could not be opened. Try again.')
+      const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await r.arrayBuffer())
+      if (mine !== turn) return
+      t.pcm = decoded.getChannelData(0); t.pcmRate = rate
+    }
+    mix = { id: t.id, ...compose(t.pcm, t, rate / 100, gap) }
+  } catch (e) { if (mine === turn) { say(e.message, true); $('play').disabled = false } return }
+  if (audio.src) URL.revokeObjectURL(audio.src)
+  audio.src = URL.createObjectURL(wav(mix.out))
+  if (resume > 0) audio.currentTime = mix.times[resume][0]
+  for (const box of document.querySelectorAll('.bars')) box.replaceChildren(...mix.bars.map(([a, b]) => {
+    const i = el('i'); i.style.left = a / mix.length * 100 + '%'; i.style.width = (b - a) / mix.length * 100 + '%'; return i
+  }))
+  const m = config.models[t.model]
+  $('facts').textContent = `${voiceName(t.voice)}, ${m.name}${t.tag ? ', ' + t.tag : ''}. ${clock(mix.length)} long, ${Math.round(t.text.split(' ').length / mix.length * 60)} words a minute.`
+    + (t.words ? '' : ' This model gave no usable word timings, so it plays without added silence.')
+  $('play').disabled = false
+  paint()
+  if (autoplay) audio.play().catch(() => {})
+}
+function show(t, autoplay = true) {
+  if (take !== t) { audio.pause(); mix = null }
+  take = t
+  $('player').hidden = false
+  $('reading').replaceChildren(...t.text.split(' ').flatMap(w => [el('span', { textContent: w }), ' ']))
+  $('reading').classList.toggle('long', t.text.length > 260)
+  $('reading').classList.remove('on')
+  drawTakes()
+  return load(autoplay)
+}
+function paint() {
+  if (!mix) return
+  const at = audio.currentTime, live = at > 0 && !audio.ended && mix.times.length > 0
+  $('strip').style.setProperty('--at', at / mix.length * 100 + '%')
+  $('seek').value = at / mix.length * 1000
+  $('seek').setAttribute('aria-valuetext', `${clock(at)} of ${clock(mix.length)}`)
+  $('reading').classList.toggle('on', live)
+  if (live) [...$('reading').children].forEach((s, i) => s.classList.toggle('said', mix.times[i][0] <= at + .05))
+}
+function tick() { paint(); if (!audio.paused) requestAnimationFrame(tick) }
+audio.onplay = () => { $('play').textContent = 'Pause'; tick() }
+audio.onpause = audio.onended = () => { $('play').textContent = 'Play'; paint() }
+$('play').onclick = () => audio.paused ? audio.play() : audio.pause()
+$('seek').oninput = e => { audio.currentTime = e.target.value / 1000 * mix.length; paint() }
+function unlock() { // iPhones allow later playback only if a tap started this element
+  if (audio.src) return
+  audio.src = URL.createObjectURL(wav(new Float32Array(400)))
+  audio.play().catch(() => {})
+}
+
+/* Recording */
+const wanted = () => ({ model: $('model').value, voice: $('voice').value, tag: config.models[$('model').value].tags ? $('tag').value : '', text: tidy($('text').value) })
+const saved = w => config.library.find(t => ['model', 'voice', 'tag', 'text'].every(k => t[k] === w[k]))
+function price() {
+  const w = wanted(), n = w.text.length, m = config.models[w.model]
+  $('record').disabled = busy || !n || n > config.max
+  $('record').textContent = busy ? 'Recording…' : !n ? 'Add some words to record' : n > config.max ? `${n - config.max} characters too long`
+    : saved(w) ? 'Play the saved recording' : `Record for ${cents((n + (w.tag ? w.tag.length + 3 : 0)) * m.price)}`
+  $('spent').textContent = `$${config.spent.toFixed(2)} of $${config.budget.toFixed(2)} spent`
+}
+function pickModel() {
+  const m = config.models[$('model').value]
+  $('voice').replaceChildren(...m.voices.map(v => new Option(voiceName(v), v)))
+  $('tagField').hidden = !m.tags
+  say(m.zdr ? '' : `${m.name} is not on OpenRouter’s zero data retention list, so it may keep the words you send.`)
+  price()
+}
+$('record').onclick = async () => {
+  const w = wanted(), have = saved(w)
+  unlock()
+  if (have) return show(have)
+  busy = true; price(); say('This usually takes a few seconds.')
+  try {
+    const t = await api('/api/record', w)
+    config.spent = t.spent
+    let kept = config.library.find(x => x.id === t.id)
+    if (!kept) config.library.push(kept = t)
+    say('Saved. Playing it again is free.')
+    busy = false; price()
+    await show(kept)
+  } catch (e) { say(e.message, true) }
+  busy = false; price()
+}
+function drawTakes() {
+  const groups = new Map()
+  for (const t of config.library) groups.set(t.text, [...(groups.get(t.text) || []), t])
+  $('takes').replaceChildren(...(groups.size ? [...groups].reverse().map(([text, list]) => el('div', { className: 'group' }, el('p', { className: 'dim', textContent: text, title: text }),
+    ...list.map(t => {
+      const b = el('button', { className: 'take', onclick: () => { unlock(); show(t) } },
+        el('b', { textContent: voiceName(t.voice) }), el('span', { className: 'dim', textContent: config.models[t.model].name + (t.tag ? ', ' + t.tag : '') }))
+      b.setAttribute('aria-pressed', take === t)
+      return b
+    }))) : [el('p', { className: 'dim', textContent: 'Each recording is kept here, grouped by its words, so you can play voices one after another.' })]))
+}
+
+/* Passage */
+async function fetchPassage() {
+  const mine = ++lookup
+  const q = new URLSearchParams({ book: $('book').value, ch: $('ch').value, from: $('from').value, to: $('to').value })
+  try {
+    const v = await api('/api/passage?' + q)
+    if (mine !== lookup) return
+    $('text').value = v.map(x => x.text).join(' ')
+    say('')
+  } catch (e) { if (mine === lookup) say(e.message, true) }
+  price()
+}
+for (const id of ['book', 'ch', 'from', 'to']) $(id).onchange = () => {
+  if (+$('to').value < +$('from').value) $('to').value = $('from').value
+  fetchPassage()
+}
+$('text').oninput = () => { lookup++; price() }
+$('model').onchange = pickModel
+$('voice').onchange = $('tag').onchange = price
+const outs = () => { $('rateOut').textContent = $('rate').value + '%'; $('gapOut').textContent = (+$('gap').value).toFixed(1) + ' s' }
+$('rate').oninput = $('gap').oninput = outs
+$('rate').onchange = $('gap').onchange = () => take && load(!audio.paused)
+outs()
+
+;(async () => {
+  try { config = await api('/api/config') } catch (e) { $('record').disabled = true; return say(e.message, true) }
+  $('book').replaceChildren(...config.books.map(([id, name]) => new Option(name, id)))
+  $('book').value = 'PSA'
+  $('model').replaceChildren(...Object.entries(config.models).map(([id, m]) => new Option(m.name, id)))
+  $('tag').replaceChildren(...config.tags.map(t => new Option(t ? t[0].toUpperCase() + t.slice(1) : 'As the voice comes', t)))
+  $('samples').replaceChildren(...SAMPLES.map(([name, a, ch, from, to]) => el('button', { textContent: name, onclick: () => {
+    if (!ch) { lookup++; $('text').value = a; say(''); return price() }
+    $('book').value = a; $('ch').value = ch; $('from').value = from; $('to').value = to
+    fetchPassage()
+  } })))
+  pickModel(); drawTakes(); fetchPassage()
+})()
+</script>
+</html>
