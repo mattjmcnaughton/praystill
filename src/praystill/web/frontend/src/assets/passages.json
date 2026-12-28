@@ -1,0 +1,212 @@
+[
+  {
+    "id": "psalm-130",
+    "ref": "Psalm 130:5–6",
+    "phrases": [
+      {
+        "text": "I wait for the LORD; my soul does wait,",
+        "indent": false,
+        "at": 0.0,
+        "dur": 3.778
+      },
+      {
+        "text": "and in His word I put my hope.",
+        "indent": true,
+        "at": 3.778,
+        "dur": 3.007
+      },
+      {
+        "text": "My soul waits for the Lord",
+        "indent": false,
+        "at": 6.785,
+        "dur": 2.326
+      },
+      {
+        "text": "more than watchmen wait for the morning—",
+        "indent": true,
+        "at": 9.111,
+        "dur": 2.878
+      },
+      {
+        "text": "more than watchmen wait for the morning.",
+        "indent": true,
+        "at": 12.144,
+        "dur": 3.7
+      }
+    ]
+  },
+  {
+    "id": "matthew-11",
+    "ref": "Matthew 11:28–30",
+    "phrases": [
+      {
+        "text": "Come to Me,",
+        "indent": false,
+        "at": 0.122,
+        "dur": 1.322
+      },
+      {
+        "text": "all you who are weary and burdened,",
+        "indent": false,
+        "at": 1.444,
+        "dur": 3.378
+      },
+      {
+        "text": "and I will give you rest.",
+        "indent": false,
+        "at": 4.822,
+        "dur": 2.556
+      },
+      {
+        "text": "Take My yoke upon you",
+        "indent": false,
+        "at": 7.378,
+        "dur": 1.837
+      },
+      {
+        "text": "and learn from Me,",
+        "indent": false,
+        "at": 9.215,
+        "dur": 1.852
+      },
+      {
+        "text": "for I am gentle and humble in heart,",
+        "indent": false,
+        "at": 11.067,
+        "dur": 3.111
+      },
+      {
+        "text": "and you will find rest for your souls.",
+        "indent": false,
+        "at": 14.178,
+        "dur": 3.022
+      },
+      {
+        "text": "For My yoke is easy",
+        "indent": false,
+        "at": 17.2,
+        "dur": 1.956
+      },
+      {
+        "text": "and My burden is light.",
+        "indent": false,
+        "at": 19.156,
+        "dur": 2.467
+      }
+    ]
+  },
+  {
+    "id": "psalm-131",
+    "ref": "Psalm 131",
+    "phrases": [
+      {
+        "text": "My heart is not proud, O LORD,",
+        "indent": false,
+        "at": 0.0,
+        "dur": 2.978
+      },
+      {
+        "text": "my eyes are not haughty.",
+        "indent": true,
+        "at": 2.978,
+        "dur": 2.282
+      },
+      {
+        "text": "I do not aspire to great things",
+        "indent": false,
+        "at": 5.259,
+        "dur": 2.696
+      },
+      {
+        "text": "or matters too lofty for me.",
+        "indent": true,
+        "at": 7.956,
+        "dur": 2.478
+      },
+      {
+        "text": "Surely I have stilled and quieted my soul;",
+        "indent": false,
+        "at": 10.5,
+        "dur": 3.944
+      },
+      {
+        "text": "like a weaned child with his mother,",
+        "indent": true,
+        "at": 14.444,
+        "dur": 2.733
+      },
+      {
+        "text": "like a weaned child is my soul within me.",
+        "indent": true,
+        "at": 17.178,
+        "dur": 3.667
+      },
+      {
+        "text": "O Israel, put your hope in the LORD,",
+        "indent": false,
+        "at": 20.844,
+        "dur": 3.467
+      },
+      {
+        "text": "both now and forevermore.",
+        "indent": true,
+        "at": 24.311,
+        "dur": 2.822
+      }
+    ]
+  },
+  {
+    "id": "1-kings-19",
+    "ref": "1 Kings 19:11–12",
+    "phrases": [
+      {
+        "text": "And a great and mighty wind tore into the mountains",
+        "indent": false,
+        "at": 0.0,
+        "dur": 3.778
+      },
+      {
+        "text": "and shattered the rocks before the LORD,",
+        "indent": false,
+        "at": 3.778,
+        "dur": 3.022
+      },
+      {
+        "text": "but the LORD was not in the wind.",
+        "indent": false,
+        "at": 6.8,
+        "dur": 2.726
+      },
+      {
+        "text": "After the wind there was an earthquake,",
+        "indent": false,
+        "at": 9.526,
+        "dur": 3.052
+      },
+      {
+        "text": "but the LORD was not in the earthquake.",
+        "indent": false,
+        "at": 12.578,
+        "dur": 2.656
+      },
+      {
+        "text": "After the earthquake there was a fire,",
+        "indent": false,
+        "at": 15.611,
+        "dur": 2.833
+      },
+      {
+        "text": "but the LORD was not in the fire.",
+        "indent": false,
+        "at": 18.444,
+        "dur": 2.567
+      },
+      {
+        "text": "And after the fire came a still, small voice.",
+        "indent": false,
+        "at": 21.122,
+        "dur": 4.767
+      }
+    ]
+  }
+]

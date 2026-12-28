@@ -1,0 +1,29 @@
+// `defineConfig` comes from vitest, not vite: the `test` block below is not
+// part of vite's own UserConfig and `tsc` rejects it when imported from "vite".
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
+
+export default defineConfig({
+  // autoCodeSplitting gives each route its own chunk, loaded when it is
+  // first visited, so a heavy screen never slows the first paint of the others.
+  plugins: [TanStackRouterVite({ autoCodeSplitting: true }), react()],
+  resolve: {
+    alias: {
+      "@": "/src",
+    },
+  },
+  test: {
+    environment: "jsdom",
+    setupFiles: "./tests/setup.ts",
+    include: ["src/**/*.test.{ts,tsx}", "tests/integration/**/*.test.{ts,tsx}"],
+  },
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://localhost:8000",
+        changeOrigin: true,
+      },
+    },
+  },
+});

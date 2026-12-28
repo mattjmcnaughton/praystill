@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { passages } from "../content";
+import { type Settings, examen, layOut, lectio, oneWord, silenceIn } from "./timeline";
+
+const at = (minutes: number, every = 0): Settings => ({ minutes, bell: "Bowl", every });
+
+describe("layOut", () => {
+  it.each(passages.map((p) => [p.ref, p] as const))(
+    "fits lectio with %s to the chosen length by stretching only the silence",
+    (_, passage) => {
+      const ten = layOut(lectio(passage), at(10));
+      const twenty = layOut(lectio(passage), at(20));
+      expect(ten.total).toBeCloseTo(600);
+      expect(twenty.total).toBeCloseTo(1200);
+      expect(silenceIn(twenty) - silenceIn(ten)).toBeCloseTo(600);
+      expect(ten.cues.every((c) => c.dur > 0)).toBe(true);
+    },
+  );
+
+  it("fits the examen and one-word prayer too", () => {
+    expect(layOut(examen(), at(5)).total).toBeCloseTo(300);
+    expect(layOut(oneWord(), at(20)).total).toBeCloseTo(1200);
+  });
+
+  it("reads the same recording more slowly each time", () => {
+    const reads = layOut(lectio(passages[0]), at(10)).cues.filter((c) => c.kind === "read");
+    expect(reads).toHaveLength(4);
+    expect(reads[1].dur).toBeGreaterThan(reads[0].dur);
+    expect(reads[3].dur).toBeGreaterThan(reads[2].dur);
+  });
+
+  it("rings interval bells inside the silence, clear of the closing bell", () => {
+    const { cues, sounds } = layOut(oneWord(), at(20, 5));
+    const rest = cues.find((c) => c.step === "Rest");
+    if (!rest) throw new Error("no rest");
+    const inside = sounds
+      .filter((s) => "bell" in s && s.start > rest.start && s.start < rest.start + rest.dur)
+      .map((s) => s.start - rest.start);
+    expect(inside).toEqual([300, 600, 900].map((n) => expect.closeTo(n)));
+  });
+
+  it("refuses a length the spoken parts do not fit", () => {
+    expect(() => layOut(lectio(passages[2]), at(1))).toThrow();
+  });
+});

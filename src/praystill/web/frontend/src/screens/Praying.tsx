@@ -1,0 +1,163 @@
+import type { ReactNode } from "react";
+import { type Light, Screen } from "../Wall";
+import { type Passage as PassageData, alone, movements } from "../content";
+import { type Placed, phrasesBegun } from "../session/timeline";
+import { Bar, BarButton, Button, Passage, Said, Top } from "../ui";
+
+type Controls = { paused?: boolean; onPause?: (on: boolean) => void; onEnd?: () => void };
+
+const Running = ({ paused, onPause, onEnd }: Controls) => (
+  <Bar>
+    <BarButton onClick={() => onPause?.(!paused)}>{paused ? "Go on" : "Pause"}</BarButton>
+    <BarButton onClick={onEnd}>End</BarButton>
+  </Bar>
+);
+
+/** The whole wall is the bell. */
+const TouchWall = ({ onRing, children }: { onRing?: () => void; children?: ReactNode }) => (
+  <button
+    type="button"
+    onClick={onRing}
+    aria-label="Ring the bell"
+    className="-mx-8 flex flex-1 items-start px-8 pt-16 text-left"
+  >
+    {children}
+  </button>
+);
+
+/**
+ * Lectio divina. The words leave the wall as the prayer deepens: the whole passage,
+ * then the phrase you kept, then only the light.
+ */
+export function Lectio({
+  passage,
+  cue,
+  into = 0,
+  through,
+  kept,
+  onKeep,
+  onRing,
+  ...controls
+}: {
+  passage: PassageData;
+  cue: Placed;
+  into?: number;
+  through: number;
+  kept: number | null;
+  onKeep?: (i: number) => void;
+  onRing?: () => void;
+} & Controls) {
+  const { step, kind } = cue;
+  const phrase = kept === null ? null : alone(passage.phrases[kept].text);
+  const light: Light = { through };
+  let wall: ReactNode = null;
+  let help = "";
+
+  if (step === "Close") wall = kind === "say" && <Said>Amen.</Said>;
+  else if (kind === "bell") wall = <Said>Be still.</Said>;
+  else if (cue.kind === "say") wall = <Said>{cue.line.text}</Said>;
+  else if (step === "Read") {
+    const shown = cue.kind === "read" ? phrasesBegun(cue, into) : undefined;
+    wall = <Passage phrases={passage.phrases} shown={shown} />;
+  } else if (step === "Meditate") {
+    wall = <Passage phrases={passage.phrases} kept={kept} onKeep={onKeep} />;
+    help = phrase ? "Stay with it." : "Touch the phrase that stays with you.";
+  } else if (step === "Pray") {
+    wall = phrase && <Said>{phrase}</Said>;
+    help = kind === "silence" ? "Answer God in your own words, or none." : "";
+  } else if (kind === "silence") help = "Touch the wall to ring the bell.";
+
+  const resting = step === "Contemplate" && kind === "silence";
+  return (
+    <Screen light={light}>
+      <Top left={passage.ref} />
+      {resting ? (
+        <TouchWall onRing={onRing} />
+      ) : (
+        <>
+          {wall}
+          <div className="flex-1" />
+        </>
+      )}
+      <p className="mb-3 min-h-6 text-[16px]" aria-live="polite">
+        {help}
+      </p>
+      <ol className="mb-2 flex justify-between text-[15px] text-dim">
+        {movements.map((m) => (
+          <li
+            key={m}
+            aria-current={m === step ? "step" : undefined}
+            className="underline-offset-[6px] aria-[current]:font-semibold aria-[current]:text-ink aria-[current]:underline"
+          >
+            {m}
+          </li>
+        ))}
+      </ol>
+      <Running {...controls} />
+    </Screen>
+  );
+}
+
+export function Kept({
+  passage,
+  kept,
+  onDone,
+}: { passage: PassageData; kept: number | null; onDone?: () => void }) {
+  return (
+    <Screen light={{ through: 1 }}>
+      <Top left={passage.ref} />
+      {kept === null ? (
+        <Said>You kept this passage in silence.</Said>
+      ) : (
+        <Said>{alone(passage.phrases[kept].text)}</Said>
+      )}
+      <div className="flex-1" />
+      {kept !== null && <p className="mb-4 text-[16px]">Carry this with you today.</p>}
+      <Button onClick={onDone}>Done</Button>
+    </Screen>
+  );
+}
+
+/** Contemplative prayer: the word is there to begin with, then only the light. */
+export function OneWord({
+  word,
+  cue,
+  into = 0,
+  through,
+  onRing,
+  ...controls
+}: {
+  word: string;
+  cue: Placed;
+  into?: number;
+  through: number;
+  onRing?: () => void;
+} & Controls) {
+  const resting = cue.step === "Rest";
+  const showWord = resting && into < 6;
+  return (
+    <Screen light={{ through }}>
+      <Top left="Contemplative prayer" />
+      {resting ? (
+        <TouchWall onRing={onRing}>
+          <span
+            className={`text-[52px] font-light leading-none tracking-[-0.02em] transition-opacity duration-[3000ms] motion-reduce:transition-none ${showWord ? "" : "opacity-0"}`}
+          >
+            {word}
+          </span>
+        </TouchWall>
+      ) : (
+        <>
+          <Said>
+            {cue.kind === "say" ? cue.line.text : cue.step === "Begin" ? "Be still." : ""}
+          </Said>
+          <div className="flex-1" />
+        </>
+      )}
+      <p className="mb-3 min-h-6 text-[16px]" aria-live="polite">
+        {resting ? "Touch the wall to ring the bell." : ""}
+      </p>
+      <Running {...controls} />
+    </Screen>
+  );
+}

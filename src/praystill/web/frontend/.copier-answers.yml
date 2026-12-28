@@ -1,0 +1,12 @@
+# Written by Copier so this project can run `copier update`.
+# Changes here will be overwritten; do not edit manually.
+_src_path: ../templates/templates/frontend-react
+include_forms: false
+include_recharts: false
+include_shadcn: false
+include_tables: false
+include_zustand: false
+is_composed: true
+project_description: A prayer app for lectio divina, contemplative prayer and the
+    examen
+project_name: praystill

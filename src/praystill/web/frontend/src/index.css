@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .screen {
+    --ink: #191713;
+    --dim: #3b3832;
+    --rule: rgb(25 23 19 / 0.26);
+    @apply absolute inset-0 isolate flex flex-col px-8 pb-8 pt-14 font-sans text-base text-ink;
+  }
+  .screen.late {
+    --ink: #ece7dd;
+    --dim: #cbc5b9;
+    --rule: rgb(236 231 221 / 0.3);
+  }
+  .screen :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  /* The wall is one photographed plaster surface in two exposures. The window masks the sunlit one.
+     Positions are in units of a 340-wide wall, so the light scales with the phone. */
+  .wall {
+    container-type: size;
+    background: #b7b4ab;
+  }
+  .wall > i {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+  }
+  .wall .shade {
+    background-image: url("./assets/wall-shade.webp");
+    filter: brightness(var(--ambient));
+  }
+  .wall .sun,
+  .wall .glow {
+    background-image: url("./assets/wall-sun.webp");
+    filter: var(--tint);
+    opacity: var(--power);
+    -webkit-mask: var(--window) calc(var(--x) * 100cqw / 340) calc(var(--y) * 100cqw / 340) / 100cqw
+      calc(100cqw * 720 / 340) no-repeat;
+    mask: var(--window) calc(var(--x) * 100cqw / 340) calc(var(--y) * 100cqw / 340) / 100cqw
+      calc(100cqw * 720 / 340) no-repeat;
+  }
+  .wall .glow {
+    -webkit-mask-image: var(--spill);
+    mask-image: var(--spill);
+    opacity: calc(var(--power) * 0.2);
+  }
+  .wall .dusk {
+    background: #1b2440;
+    mix-blend-mode: multiply;
+    opacity: var(--night);
+  }
+
+  .hours {
+    @apply block h-11 w-full cursor-ew-resize appearance-none bg-transparent;
+  }
+  .hours::-webkit-slider-runnable-track {
+    height: 1px;
+    background: currentColor;
+  }
+  .hours::-webkit-slider-thumb {
+    appearance: none;
+    width: 4px;
+    height: 28px;
+    margin-top: -14px;
+    background: currentColor;
+  }
+  .hours::-moz-range-track {
+    height: 1px;
+    background: currentColor;
+  }
+  .hours::-moz-range-thumb {
+    width: 4px;
+    height: 28px;
+    border: 0;
+    border-radius: 0;
+    background: currentColor;
+  }
+}

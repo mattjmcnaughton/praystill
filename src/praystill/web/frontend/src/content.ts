@@ -1,0 +1,40 @@
+import guideData from "./assets/guide.json";
+import passageData from "./assets/passages.json";
+
+/** `at` and `dur` are where the phrase sits in the passage's one recording, in seconds. */
+export type Phrase = { text: string; indent: boolean; at: number; dur: number };
+export type Passage = { id: string; ref: string; phrases: Phrase[] };
+export type Line = { clip: string; at: number; dur: number; text: string };
+
+export const passages: Passage[] = passageData;
+export const guide: Record<keyof typeof guideData, Line> = guideData;
+
+export const quotes = {
+  morning: {
+    text: "In the morning, O LORD, You hear my voice; at daybreak I lay my plea before You and wait in expectation.",
+    ref: "Psalm 5:3",
+  },
+  evening: {
+    text: "I will lie down and sleep in peace, for You alone, O LORD, make me dwell in safety.",
+    ref: "Psalm 4:8",
+  },
+};
+
+export const movements = ["Read", "Meditate", "Pray", "Contemplate"] as const;
+
+export const examenSteps = [
+  { id: "still", title: "Be still" },
+  { id: "thanks", title: "Give thanks" },
+  { id: "walk", title: "Walk back through the day" },
+  { id: "talk", title: "Talk to God" },
+  { id: "ahead", title: "Look toward tomorrow" },
+] as const;
+
+export const clock = (hour: number) => {
+  const m = Math.round(hour * 4) * 15;
+  const h = Math.floor(m / 60);
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")}\u00a0${h < 12 ? "am" : "pm"}`;
+};
+
+/** A phrase as it stands alone, without the comma or semicolon that joined it to the next. */
+export const alone = (text: string) => text.replace(/[,;—]$/, "");
