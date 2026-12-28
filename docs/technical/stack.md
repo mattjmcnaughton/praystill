@@ -1,6 +1,6 @@
 # Stack decisions
 
-Agreed on 2026-12-28, except where marked open. Praystill is built and deployed the way
+Agreed on 2026-12-28, except where marked as assumed. Praystill is built and deployed the way
 [Koach](https://github.com/mattjmcnaughton/koach) is.
 
 | Part | Choice |
@@ -29,9 +29,13 @@ Agreed on 2026-12-28, except where marked open. Praystill is built and deployed 
 
 [The voice lab](../../tools/voice-lab/README.md) records what we learned about voices.
 
-## Open
+## OpenRouter keys
 
-- **Does sound survive a locked iPhone for a full-length prayer?** Not tested yet. If it
-  does not, wrap the same app with Capacitor for Apple's background audio setting.
-- **One OpenRouter key with a monthly limit, or one per person as Koach has?** One key
-  assumes a single user.
+Each person has their own OpenRouter key, as in Koach
+([ADR 0007](https://github.com/mattjmcnaughton/koach/blob/main/docs/adrs/0007-per-user-model-keys.md)).
+Recordings are shared, so a passage is paid for once, by whoever chooses it first.
+
+## Assumed, not tested
+
+- **Sound keeps playing on a locked iPhone for a full-length prayer.** If it turns out
+  not to, wrap the same app with Capacitor for Apple's background audio setting.
