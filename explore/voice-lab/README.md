@@ -5,7 +5,7 @@ any pace, with silence added after each phrase. It is a spike and is never deplo
 
 ```sh
 just bootstrap-fe   # the page uses the app's font
-PORT=8090 OPENROUTER_API_KEY=... python3 tools/voice-lab/server.py
+PORT=8090 OPENROUTER_API_KEY=... python3 explore/voice-lab/server.py
 ```
 
 It needs `ffmpeg` with the `rubberband` filter. `LAB_BUDGET` caps total spending in

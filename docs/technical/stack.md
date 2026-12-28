@@ -27,7 +27,7 @@ Agreed on 2026-12-28, except where marked as assumed. Praystill is built and dep
 - **ffmpeg is installed on the Box** (Ubuntu's package, with `rubberband`), not shipped in
   the release. A replacement Box needs it installed again.
 
-[The voice lab](../../tools/voice-lab/README.md) records what we learned about voices.
+[The voice lab](../../explore/voice-lab/README.md) records what we learned about voices.
 
 ## OpenRouter keys
 

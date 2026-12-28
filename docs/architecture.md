@@ -26,6 +26,8 @@ tests/
   unit/                # Fast, isolated unit tests
   integration/         # Tests with real dependencies
   e2e/                 # End-to-end tests
+explore/               # Spikes outside the app, such as the voice lab: never
+                       # built, checked, tested or deployed with it
 ```
 
 ## Layering

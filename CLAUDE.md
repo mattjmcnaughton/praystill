@@ -50,6 +50,7 @@ tests/
   unit/                     # Unit tests
   integration/              # Integration tests
   e2e/                      # End-to-end tests
+explore/                    # Spikes outside the app (voice-lab); not built, checked or deployed
 ```
 
 ## Key Conventions

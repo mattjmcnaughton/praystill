@@ -61,13 +61,14 @@ dev = [
 [tool.ruff]
 target-version = "py312"
 line-length = 88
+# explore/ holds spikes outside the app, which its checks skip.
+extend-exclude = ["explore"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP", "B", "A", "SIM", "TCH"]
 
-[tool.ruff.lint.per-file-ignores]
-# A spike for choosing voices, never deployed.
-"tools/voice-lab/*" = ["A", "B904", "E501", "E731", "N818", "SIM115"]
+[tool.ty.src]
+exclude = ["explore"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
