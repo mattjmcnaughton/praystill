@@ -1,0 +1,62 @@
+"""Health check endpoints."""
+
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+from praystill import db
+
+router = APIRouter(tags=["health"])
+
+# The oldest Alembic revision this code works with. Set it to the revision of
+# the newest migration the code needs, in the same commit as that migration.
+# /readyz refuses a database behind it, so a deploy that is ahead of its
+# migration never takes traffic. A database *ahead* of it is fine: migrations
+# only expand before the code switch (see docs/development.md). Revision ids
+# are zero-padded numbers (`just migration "add items"` makes the next one), so
+# they compare as strings. None means the project has no migrations yet.
+MIN_SCHEMA_REVISION: str | None = None
+
+
+@router.get("/healthz")
+async def healthz() -> dict[str, str]:
+    """Liveness probe."""
+    return {"status": "ok"}
+
+
+@router.get("/readyz", response_model=None)
+async def readyz() -> dict[str, str] | JSONResponse:
+    """Readiness probe: the database answers and is at MIN_SCHEMA_REVISION or later."""
+    revision = None
+    try:
+        async with db.async_session() as session:
+            await session.execute(text("SELECT 1"))
+            if MIN_SCHEMA_REVISION is not None:
+                try:
+                    revision = await session.scalar(
+                        text("SELECT version_num FROM alembic_version")
+                    )
+                except Exception:  # never migrated: no alembic_version table
+                    revision = None
+    except Exception:
+        return JSONResponse(
+            {"status": "not ready", "database": "unreachable"}, status_code=503
+        )
+    if not schema_compatible(revision):
+        return JSONResponse(
+            {"status": "not ready", "database": "schema incompatible"},
+            status_code=503,
+        )
+    return {"status": "ready"}
+
+
+def schema_compatible(revision: str | None) -> bool:
+    """Whether a database at ``revision`` can serve this code."""
+    if MIN_SCHEMA_REVISION is None:
+        return True
+    return (
+        revision is not None
+        and revision.isdigit()
+        and len(revision) == len(MIN_SCHEMA_REVISION)
+        and revision >= MIN_SCHEMA_REVISION
+    )

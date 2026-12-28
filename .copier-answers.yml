@@ -1,0 +1,16 @@
+# Written by Copier so this project can run `copier update`.
+# Changes here will be overwritten; do not edit manually.
+_src_path: ../templates/templates/python-web
+author_email: mattjmcnaughton@users.noreply.github.com
+author_name: Matt McNaughton
+database_type: postgres
+enable_otel: false
+include_auth: true
+include_clients: false
+include_database: true
+include_product_docs: true
+include_technical_docs: true
+license: MIT
+project_description: A prayer app for lectio divina, contemplative prayer and the
+    examen
+project_name: praystill

@@ -1,0 +1,16 @@
+"""SQLAlchemy models.
+
+Define models against ``Base`` here and import them into this module so that
+``alembic revision --autogenerate`` sees them in ``Base.metadata``.
+"""
+
+from sqlalchemy.orm import DeclarativeBase
+
+
+class Base(DeclarativeBase):
+    """Declarative base shared by every ORM model in this project."""
+
+
+from praystill.models.auth import BrowserSession, LoginTransaction, User  # noqa: E402
+
+__all__ = ["Base", "BrowserSession", "LoginTransaction", "User"]

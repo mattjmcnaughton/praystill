@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# The workflow only reads the repository; it publishes and deploys nothing.
+permissions:
+  contents: read
+
+# A newer push replaces the older run on the same branch or pull request, so
+# Actions minutes go to the latest commit only.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate-expensive:
+    runs-on: ubuntu-latest
+    # The integration suite migrates and tests against this database
+    # (tests/integration/conftest.py).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: praystill_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/praystill_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The full history, so the secret scan covers every commit.
+          fetch-depth: 0
+
+      # Credentials in any commit, not only the latest, fail the build.
+      - name: Scan for secrets
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
+            | tar -xz -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: latest
+
+      - name: Install just
+        run: sudo apt-get update && sudo apt-get install -y just
+
+      - name: Bootstrap
+        run: just bootstrap
+
+      # The frontend is scaffolded separately into web/frontend/ from the
+      # frontend-react template, so it may not exist yet. `just bootstrap-fe`
+      # and the -fe gate targets both skip when it is absent.
+      - name: Install Playwright browsers
+        run: |
+          if [ -f "src/praystill/web/frontend/package.json" ]; then
+            cd "src/praystill/web/frontend"
+            pnpm exec playwright install --with-deps
+          else
+            echo "No frontend scaffolded yet; skipping."
+          fi
+
+      - name: Run gate-expensive
+        run: just gate-expensive

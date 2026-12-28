@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+
+# Type checkers
+.mypy_cache/
+.ty_cache/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+
+# Alembic
+# Migration scripts under alembic/versions/ are source, not build output --
+# they must be committed so every environment applies the same schema history.
+
+# SQLite
+*.db
+*.sqlite3
+
+# Amp Box release (scripts/box-build.sh)
+box-release/
+.box-build/
+
+# Docker
+docker-compose.override.yml
+
+# Frontend (scaffolded into web/frontend/ from the frontend-react template,
+# whose own .gitignore is suppressed when it is composed into this project)
+node_modules/
+dist/
+*.tsbuildinfo
+routeTree.gen.ts
+test-results/
+playwright-report/
+storybook-static/

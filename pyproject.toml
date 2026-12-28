@@ -1,0 +1,72 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "praystill"
+version = "0.1.0"
+description = "A prayer app for lectio divina, contemplative prayer and the examen"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [
+    { name = "Matt McNaughton", email = "mattjmcnaughton@users.noreply.github.com" },
+]
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.34",
+    "structlog>=24.0",
+    "pydantic-settings>=2.0",
+    "sqlalchemy[asyncio]>=2.0",
+    "alembic>=1.13",
+    "asyncpg>=0.29",
+    "authlib>=1.6",
+    "joserfc>=1.0",
+    "httpx>=0.28",
+]
+
+[project.urls]
+Repository = "https://github.com/mattjmcnaughton/praystill"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/praystill"]
+# Ship only the built SPA from web/frontend/, never its sources or node_modules.
+exclude = ["src/praystill/web/frontend/**"]
+
+[tool.hatch.build]
+# dist/ is gitignored, which hatch would otherwise honour.
+artifacts = ["src/praystill/web/frontend/dist/**"]
+exclude = ["**/node_modules/**", "**/*.tsbuildinfo"]
+
+[tool.uv]
+# Supply-chain hardening: refuse to resolve any distribution published less than
+# seven days before this project was scaffolded. uv requires a concrete RFC 3339
+# timestamp here -- relative values such as "1 week" are silently dropped (older
+# uv versions fail to parse the whole [tool.uv] table), which leaves resolution
+# completely unpinned while looking pinned. The cutoff below is stamped at
+# scaffold time; bump it deliberately when you want newer dependencies.
+exclude-newer = "2026-12-21T00:00:00Z"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    # Pins the clock for date-dependent tests (the frozen_clock fixture).
+    "time-machine>=2.16",
+    # Provides the HTTP backend that starlette's TestClient needs.
+    "starlette[full]",
+    "ruff>=0.8",
+    "ty>=0.0.60",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "A", "SIM", "TCH"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "external: tests that hit external services",
+]

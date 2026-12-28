@@ -1,0 +1,21 @@
+"""Database engine and session configuration."""
+
+from collections.abc import AsyncGenerator
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from praystill.config import settings
+
+# pool_pre_ping replaces connections the server dropped (Neon closes idle ones)
+# instead of failing the next request; hide_parameters keeps bound values, which
+# can be user data, out of SQL error messages and logs.
+engine = create_async_engine(
+    settings.database_url, pool_pre_ping=True, hide_parameters=True
+)
+async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+
+async def get_session() -> AsyncGenerator[AsyncSession, None]:
+    """Yield a database session (use as a FastAPI dependency)."""
+    async with async_session() as session:
+        yield session

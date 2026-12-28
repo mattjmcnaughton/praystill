@@ -1,0 +1,48 @@
+"""FastAPI application factory."""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from praystill.config import Settings, settings
+from praystill.logging import configure_logging
+from praystill.oidc import OIDCProvider
+from praystill.routers import auth, health
+from praystill.web.serve import mount_frontend
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan handler."""
+    configure_logging()
+    yield
+
+
+def create_app(config: Settings = settings, oidc_provider=None) -> FastAPI:
+    """Create and configure the FastAPI application."""
+    # The API docs describe every route; a public deployment does not serve them.
+    docs = not config.is_production
+    app = FastAPI(
+        title="praystill",
+        description=(
+            "A prayer app for lectio divina, contemplative prayer and the examen"
+        ),
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if docs else None,
+    )
+    app.state.settings = config
+    app.state.oidc_provider = oidc_provider or OIDCProvider(config)
+
+    app.include_router(health.router)
+    app.include_router(auth.router)
+
+    # Mount frontend static files (only serves if dist/ exists)
+    mount_frontend(app)
+
+    return app
+
+
+app = create_app()
