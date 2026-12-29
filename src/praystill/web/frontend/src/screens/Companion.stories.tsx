@@ -73,9 +73,35 @@ const earlier: Conversation = {
   ],
 };
 
-function Live({ withEarlier, noKey }: { withEarlier?: boolean; noKey?: boolean }) {
+const titles = [
+  "A psalm for a sleepless night",
+  "Beginning the examen",
+  "What lectio asks of me",
+  "Praying with Romans 8",
+  "Silence after a hard day",
+  "A passage for gratitude",
+  "Centering prayer and distraction",
+  "Choosing a word to keep",
+  "The prodigal son, slowly",
+];
+/** Many earlier conversations, a day apart. */
+const many: Conversation[] = titles.map((title, i) => ({
+  id: `5c0d2e7a-1f3b-4a6c-8d9e-0000000000${String(i).padStart(2, "0")}`,
+  title,
+  last_turn_at: new Date(Date.now() - (i + 1) * 864e5 * 1.3).toISOString(),
+  turns: earlier.turns,
+}));
+
+function Live({
+  withEarlier,
+  withMany,
+  noKey,
+}: { withEarlier?: boolean; withMany?: boolean; noKey?: boolean }) {
   const [backend] = useState(() =>
-    fakeBackend({ conversations: withEarlier ? [earlier] : [], keyHint: noKey ? null : "4c2e" }),
+    fakeBackend({
+      conversations: withMany ? [earlier, ...many] : withEarlier ? [earlier] : [],
+      keyHint: noKey ? null : "4c2e",
+    }),
   );
   const [agents, setAgents] = useState(false);
   return agents ? (
@@ -94,6 +120,8 @@ function Live({ withEarlier, noKey }: { withEarlier?: boolean; noKey?: boolean }
 export const Begin: Story = { render: () => <Live /> };
 /** With an earlier conversation to open. */
 export const WithEarlier: Story = { render: () => <Live withEarlier /> };
+/** Ten conversations: Earlier lists them all, to open, rename or delete. */
+export const WithMany: Story = { render: () => <Live withMany /> };
 /** Someone who has not added an OpenRouter key. */
 export const WithoutAKey: Story = { render: () => <Live noKey /> };
 export const Agents: Story = { render: () => <AgentsScreen backend={fakeBackend()} /> };

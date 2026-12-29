@@ -96,6 +96,7 @@ export function fakeBackend({
   };
   const keys: ApiKey[] = [];
   const talks = new Map<string, Conversation>(conversations.map((c) => [c.id, structuredClone(c)]));
+  const archived = new Set<string>();
   const later = <T>(value: T, ms = 150) =>
     new Promise<T>((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
   const asServer = (i: number, voice: Voice): ServerPassage => {
@@ -298,8 +299,18 @@ export function fakeBackend({
     },
     conversations: () =>
       later(
-        [...talks.values()].map(({ id, title, last_turn_at }) => ({ id, title, last_turn_at })),
+        [...talks.values()]
+          .filter((c) => !archived.has(c.id))
+          .sort((a, b) => b.last_turn_at.localeCompare(a.last_turn_at))
+          .map(({ id, title, last_turn_at }) => ({ id, title, last_turn_at })),
       ),
+    changeConversation: async (id, { title, archived: archive }) => {
+      const talk = talks.get(id);
+      if (!talk) throw new Error("No such conversation.");
+      if (title !== undefined) talk.title = title.trim();
+      if (archive !== undefined) archived[archive ? "add" : "delete"](id);
+      return later({ id, title: talk.title, last_turn_at: talk.last_turn_at });
+    },
     conversation: async (id) => {
       const talk = talks.get(id);
       if (!talk) throw new Error("No such conversation.");
@@ -316,6 +327,7 @@ export function fakeBackend({
         turns: [],
       };
       talks.set(id, talk);
+      archived.delete(id);
       talk.last_turn_at = at;
       talk.turns.push({
         ...turn,

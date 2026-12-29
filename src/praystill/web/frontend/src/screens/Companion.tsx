@@ -1,8 +1,15 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { Screen } from "../Wall";
 import { StreamDropped } from "../lib/agentStream";
-import type { Backend, Me, ToolCall, Turn } from "../lib/backend";
+import type {
+  Backend,
+  Conversation,
+  ConversationSummary,
+  Me,
+  ToolCall,
+  Turn,
+} from "../lib/backend";
 import { sendOnEnter } from "../lib/composerKeys";
 import { Bar, BarButton, Heading, Note, Top } from "../ui";
 
@@ -41,7 +48,8 @@ type Pending = {
 
 /**
  * Talk with the companion about prayer and scripture. With no conversation
- * open it offers a few ways to begin and the earlier conversations.
+ * open it offers a few ways to begin and the latest conversations; all of them
+ * are listed, to open, rename or delete, behind Earlier.
  */
 export function Companion({
   backend,
@@ -62,6 +70,7 @@ export function Companion({
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<string | null>(null);
+  const [listing, setListing] = useState(false);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +79,7 @@ export function Companion({
   const earlier = useQuery({
     queryKey: ["conversations"],
     queryFn: backend.conversations,
-    enabled: open === null,
+    enabled: open === null || listing,
   });
   const talk = useQuery({
     queryKey: ["conversation", open],
@@ -88,6 +97,11 @@ export function Companion({
     const box = scroller.current;
     if (box) box.scrollTop = box.scrollHeight;
   }, [turns.length, pending?.reply, pending?.tools.length]);
+  // The list begins at the newest conversation; a conversation, at its last turn.
+  useEffect(() => {
+    const box = scroller.current;
+    if (box) box.scrollTop = listing ? 0 : box.scrollHeight;
+  }, [listing]);
 
   const send = async (text: string) => {
     if (!text.trim() || pending) return;
@@ -148,10 +162,16 @@ export function Companion({
 
   return (
     <Screen light={{ hour: 14.5 }}>
-      <Top left="Companion" right={open ? talk.data?.title : undefined} />
-      <div className={fresh ? "" : "hidden wide:block"}>
-        <Heading>{fresh ? "What would you like help with?" : "Your companion"}</Heading>
-        {fresh && (
+      <Top left="Companion" right={open && !listing ? talk.data?.title : undefined} />
+      <div className={fresh || listing ? "" : "hidden wide:block"}>
+        <Heading>
+          {listing
+            ? "Your conversations"
+            : fresh
+              ? "What would you like help with?"
+              : "Your companion"}
+        </Heading>
+        {fresh && !listing && (
           <p className="mt-3 max-w-[300px] text-[15px] text-dim wide:max-w-[520px]">
             It knows the three practices and the Berean Standard Bible, and can choose and record a
             passage for you.
@@ -164,12 +184,26 @@ export function Companion({
         aria-live="polite"
         className="space -mx-8 mt-6 min-h-0 flex-1 overflow-y-auto px-8 wide:mx-0 wide:w-[400px] wide:self-end wide:px-0"
       >
-        {fresh ? (
+        {listing ? (
+          <Conversations
+            backend={backend}
+            list={earlier}
+            open={open}
+            onOpen={(id) => {
+              setOpen(id);
+              setError(null);
+              setListing(false);
+            }}
+            onDeleted={(id) => {
+              if (id === open) setOpen(null);
+            }}
+          />
+        ) : fresh ? (
           <div className="flex min-h-full flex-col justify-end">
             {earlier.data && earlier.data.length > 0 && (
               <nav aria-label="Earlier conversations" className="mb-6 border-b border-rule">
                 <p className="mb-1 text-[15px] text-dim">Earlier</p>
-                {earlier.data.slice(0, 5).map((c) => (
+                {earlier.data.slice(0, 3).map((c) => (
                   <button
                     key={c.id}
                     type="button"
@@ -222,7 +256,7 @@ export function Companion({
         )}
       </div>
 
-      <div className="mb-3 mt-3">
+      <div className={listing ? "hidden" : "mb-3 mt-3"}>
         {error && <Note alert>{error}</Note>}
         {!hasKey && me ? (
           <Note>
@@ -263,13 +297,17 @@ export function Companion({
       </div>
 
       <Bar>
-        <BarButton onClick={onBack}>Back</BarButton>
-        {!fresh && (
+        <BarButton onClick={listing ? () => setListing(false) : onBack}>Back</BarButton>
+        {!listing && (!fresh || (earlier.data?.length ?? 0) > 0) && (
+          <BarButton onClick={() => pending || setListing(true)}>Earlier</BarButton>
+        )}
+        {(listing || !fresh) && (
           <BarButton
             onClick={() => {
               if (pending) return;
               setOpen(null);
               setError(null);
+              setListing(false);
             }}
           >
             New conversation
@@ -278,6 +316,167 @@ export function Companion({
       </Bar>
     </Screen>
   );
+}
+
+/**
+ * Every conversation, newest first. Edit opens one row to rename it or, after
+ * asking, delete it; deleting archives it on the server, out of every list.
+ */
+function Conversations({
+  backend,
+  list,
+  open,
+  onOpen,
+  onDeleted,
+}: {
+  backend: Backend;
+  list: UseQueryResult<ConversationSummary[]>;
+  open: string | null;
+  onOpen: (id: string) => void;
+  onDeleted: (id: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [title, setTitle] = useState("");
+  const change = useMutation({
+    mutationFn: ({ id, ...c }: { id: string; title?: string; archived?: boolean }) =>
+      backend.changeConversation(id, c),
+    onSuccess: (saved, { id, archived }) => {
+      setEditing(null);
+      if (archived) onDeleted(id);
+      else
+        queryClient.setQueryData<Conversation>(["conversation", id], (c) =>
+          c ? { ...c, title: saved.title } : c,
+        );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+  });
+  const edit = (c: ConversationSummary | null) => {
+    setEditing(c?.id ?? null);
+    setTitle(c?.title ?? "");
+    setDeleting(false);
+    change.reset();
+  };
+  const action =
+    "min-h-[44px] shrink-0 text-[16px] underline underline-offset-4 disabled:text-dim disabled:no-underline";
+
+  if (list.isPending) return <Note>Loading…</Note>;
+  if (list.isError) return <Note alert>Your conversations could not be loaded.</Note>;
+  return (
+    <div className="flex min-h-full flex-col justify-end">
+      {list.data.length === 0 && (
+        <Note>No conversations yet. Each one you begin is kept here.</Note>
+      )}
+      <ul aria-label="Conversations" className="border-b border-rule">
+        {list.data.map((c) =>
+          editing === c.id ? (
+            <li key={c.id} className="border-t border-rule py-2">
+              {deleting ? (
+                <fieldset aria-label={`Delete ${c.title}`}>
+                  <p className="pt-2 text-[17px] leading-snug">Delete “{c.title}”?</p>
+                  <p className="text-[14px] text-dim">It will be gone from your conversations.</p>
+                  <div className="flex gap-6">
+                    <button
+                      type="button"
+                      className={action}
+                      disabled={change.isPending}
+                      onClick={() => change.mutate({ id: c.id, archived: true })}
+                    >
+                      {change.isPending ? "Deleting…" : "Delete"}
+                    </button>
+                    <button type="button" className={action} onClick={() => setDeleting(false)}>
+                      Keep
+                    </button>
+                  </div>
+                </fieldset>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (title.trim() === c.title) edit(null);
+                    else if (title.trim()) change.mutate({ id: c.id, title: title.trim() });
+                  }}
+                  onKeyDown={(e) => e.key === "Escape" && edit(null)}
+                >
+                  <input
+                    aria-label="Name of the conversation"
+                    // biome-ignore lint/a11y/noAutofocus: the field Edit just opened.
+                    autoFocus
+                    value={title}
+                    maxLength={120}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="min-h-[46px] w-full bg-transparent text-[17px] underline decoration-1 underline-offset-[6px] focus:outline-none"
+                  />
+                  <div className="flex gap-6">
+                    <button
+                      type="submit"
+                      className={action}
+                      disabled={!title.trim() || change.isPending}
+                    >
+                      {change.isPending ? "Saving…" : "Save"}
+                    </button>
+                    <button type="button" className={action} onClick={() => setDeleting(true)}>
+                      Delete
+                    </button>
+                    <button type="button" className={action} onClick={() => edit(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+              {change.isError && (
+                <Note alert>
+                  {deleting ? "It was not deleted." : "The new name was not saved."} Try again.
+                </Note>
+              )}
+            </li>
+          ) : (
+            <li key={c.id} className="flex items-center gap-4 border-t border-rule">
+              <button
+                type="button"
+                aria-current={c.id === open ? "true" : undefined}
+                onClick={() => onOpen(c.id)}
+                className="group min-w-0 flex-1 py-3 text-left"
+              >
+                <span className="block truncate text-[17px] underline-offset-[6px] group-hover:underline">
+                  {c.title}
+                </span>
+                <span className="block text-[14px] text-dim">
+                  {c.id === open ? "Open now · " : ""}
+                  {when(c.last_turn_at)}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label={`Edit ${c.title}`}
+                className="min-h-[44px] shrink-0 text-[16px] text-dim underline-offset-4 hover:text-ink hover:underline"
+                onClick={() => edit(c)}
+              >
+                Edit
+              </button>
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
+  );
+}
+
+/** When a conversation was last used: a time today, then a day, then a date. */
+function when(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ago = Math.round((day(now) - day(d)) / 864e5);
+  if (ago <= 0)
+    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).toLowerCase();
+  if (ago === 1) return "Yesterday";
+  if (ago < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  });
 }
 
 function TurnItem({

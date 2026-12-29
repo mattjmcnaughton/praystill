@@ -175,6 +175,11 @@ export type Backend = {
   answerOAuth(id: string, name: string | null): Promise<{ redirect_to: string }>;
   conversations(): Promise<ConversationSummary[]>;
   conversation(id: string): Promise<Conversation>;
+  /** Rename a conversation, or archive it so it leaves the list. */
+  changeConversation(
+    id: string,
+    change: { title?: string; archived?: boolean },
+  ): Promise<ConversationSummary>;
   sendTurn: typeof sendTurn;
 };
 
@@ -236,8 +241,11 @@ export const server: Backend = {
         ? apiWrite(`/api/oauth/requests/${id}/deny`, { method: "POST" })
         : apiWrite(`/api/oauth/requests/${id}/approve`, { method: "POST", body: { name } }),
     ),
-  conversations: () => apiFetch("/api/conversations", { cache: "no-store" }),
+  // The server's most: 50, newest first.
+  conversations: () => apiFetch("/api/conversations?limit=50", { cache: "no-store" }),
   conversation: (id) => apiFetch(`/api/conversations/${id}`, { cache: "no-store" }),
+  changeConversation: (id, change) =>
+    explained(apiWrite(`/api/conversations/${id}`, { method: "PATCH", body: change })),
   sendTurn,
 };
 

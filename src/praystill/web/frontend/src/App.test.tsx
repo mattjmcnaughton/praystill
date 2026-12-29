@@ -3,7 +3,7 @@
  * in your voice, recording it once, and the way to Settings when you have no key.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { App } from "./App";
 import { fakeBackend } from "./lib/fakeBackend";
@@ -100,6 +100,48 @@ describe("the companion", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("A reply is already on its way.");
     expect(screen.getByLabelText("Message to the companion")).toHaveValue("Is anyone there?");
     expect(await screen.findByRole("navigation", { name: "Ways to begin" })).toBeVisible();
+  });
+
+  it("lists every conversation, to open, rename and delete", async () => {
+    const backend = renderApp(
+      fakeBackend({
+        conversations: Array.from({ length: 7 }, (_, i) => ({
+          id: `00000000-0000-4000-8000-00000000000${i}`,
+          title: `Talk ${i}`,
+          last_turn_at: `2026-12-2${i}T20:00:00Z`,
+          turns: [],
+        })),
+      }),
+    );
+    await press("Companion");
+    await press("Earlier");
+    const list = await screen.findByRole("list", { name: "Conversations" });
+    // Newest first, and more than the three under Earlier.
+    expect(
+      within(list)
+        .getAllByRole("button", { name: /^Talk/ })
+        .map((b) => b.textContent),
+    ).toEqual([6, 5, 4, 3, 2, 1, 0].map((i) => expect.stringContaining(`Talk ${i}`)));
+
+    await press("Edit Talk 2");
+    fireEvent.change(screen.getByLabelText("Name of the conversation"), {
+      target: { value: "Evening psalm" },
+    });
+    await press("Save");
+    await press(/^Evening psalm/);
+    expect(await screen.findByText("Evening psalm")).toBeVisible();
+
+    await press("Earlier");
+    await press("Edit Evening psalm");
+    await press("Delete");
+    await press("Delete");
+    await waitFor(() => expect(screen.queryByText(/Evening psalm/)).toBeNull());
+    expect((await backend.conversations()).map((c) => c.title)).not.toContain("Evening psalm");
+    // The open conversation is gone, so Back leads to a new one.
+    await press("Back");
+    expect(
+      await screen.findByRole("heading", { name: "What would you like help with?" }),
+    ).toBeVisible();
   });
 
   it("lets you share your prayers with the companion from its screen", async () => {
