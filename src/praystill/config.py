@@ -30,6 +30,16 @@ class Settings(BaseSettings):
     oidc_allowed_emails: list[str] = []
     session_hours: int = 24 * 30
 
+    # Recordings are files here, which survives redeploys on an Amp Box.
+    data_dir: str = Field(
+        ".data",
+        validation_alias=AliasChoices("data_dir", "amp_deployment_data_directory"),
+    )
+    # A Fernet key (`Fernet.generate_key()`) that encrypts each person's
+    # OpenRouter key. Without it nobody can save a key, so nothing new is recorded.
+    model_key_encryption_key: SecretStr = SecretStr("")
+    openrouter_url: str = "https://openrouter.ai/api/v1"
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
     @field_validator("oidc_allowed_emails")

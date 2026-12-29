@@ -1,92 +1,186 @@
 {
-  "read": {
-    "clip": "guide",
-    "at": 0.15,
-    "dur": 3.76,
-    "text": "Listen for a word or phrase that catches your attention."
+  "female": {
+    "read": {
+      "clip": "female/guide",
+      "at": 0.05,
+      "dur": 4.012,
+      "text": "Listen for a word or phrase that catches your attention."
+    },
+    "meditate": {
+      "clip": "female/guide",
+      "at": 4.662,
+      "dur": 3.762,
+      "text": "Listen again. What is this saying to you today?"
+    },
+    "pray": {
+      "clip": "female/guide",
+      "at": 9.024,
+      "dur": 4.631,
+      "text": "Listen a third time. What do you want to say to God in return?"
+    },
+    "contemplate": {
+      "clip": "female/guide",
+      "at": 14.255,
+      "dur": 5.151,
+      "text": "Listen once more. Then let the words go, and rest."
+    },
+    "word": {
+      "clip": "female/guide",
+      "at": 20.006,
+      "dur": 5.948,
+      "text": "Close your eyes. Bring your word to mind, as a quiet yes to God."
+    },
+    "return": {
+      "clip": "female/guide",
+      "at": 26.554,
+      "dur": 4.05,
+      "text": "Let the word go. Stay here a moment longer."
+    },
+    "morning": {
+      "clip": "female/guide",
+      "at": 31.203,
+      "dur": 2.148,
+      "text": "Begin with the morning."
+    },
+    "midday": {
+      "clip": "female/guide",
+      "at": 33.951,
+      "dur": 2.36,
+      "text": "Now the middle of the day."
+    },
+    "evening": {
+      "clip": "female/guide",
+      "at": 36.911,
+      "dur": 1.845,
+      "text": "Now this evening."
+    },
+    "amen": {
+      "clip": "female/guide",
+      "at": 39.356,
+      "dur": 1.149,
+      "text": "Amen."
+    },
+    "examen-still": {
+      "clip": "female/guide",
+      "at": 41.105,
+      "dur": 4.313,
+      "text": "Ask for light, to see this day as God sees it."
+    },
+    "examen-thanks": {
+      "clip": "female/guide",
+      "at": 46.018,
+      "dur": 5.198,
+      "text": "What was given to you today? Let one small thing come to mind."
+    },
+    "examen-walk": {
+      "clip": "female/guide",
+      "at": 51.816,
+      "dur": 4.839,
+      "text": "Where did you feel close to God? Where did you feel far away?"
+    },
+    "examen-talk": {
+      "clip": "female/guide",
+      "at": 57.255,
+      "dur": 6.285,
+      "text": "Choose one moment, and talk to God about it. Ask for mercy where you need it."
+    },
+    "examen-ahead": {
+      "clip": "female/guide",
+      "at": 64.14,
+      "dur": 3.639,
+      "text": "What grace will you need? Ask for it now."
+    }
   },
-  "meditate": {
-    "clip": "guide",
-    "at": 4.41,
-    "dur": 3.74,
-    "text": "Listen again. What is this saying to you today?"
-  },
-  "pray": {
-    "clip": "guide",
-    "at": 8.65,
-    "dur": 5.22,
-    "text": "Listen a third time. What do you want to say to God in return?"
-  },
-  "contemplate": {
-    "clip": "guide",
-    "at": 13.93,
-    "dur": 5.78,
-    "text": "Listen once more. Then let the words go, and rest."
-  },
-  "word": {
-    "clip": "guide",
-    "at": 19.884,
-    "dur": 6.226,
-    "text": "Close your eyes. Bring your word to mind, as a quiet yes to God."
-  },
-  "return": {
-    "clip": "guide",
-    "at": 26.216,
-    "dur": 4.694,
-    "text": "Let the word go. Stay here a moment longer."
-  },
-  "morning": {
-    "clip": "guide",
-    "at": 31.153,
-    "dur": 2.207,
-    "text": "Begin with the morning."
-  },
-  "midday": {
-    "clip": "guide",
-    "at": 33.32,
-    "dur": 2.68,
-    "text": "Now the middle of the day."
-  },
-  "evening": {
-    "clip": "guide",
-    "at": 35.96,
-    "dur": 2.46,
-    "text": "Now this evening."
-  },
-  "amen": {
-    "clip": "guide",
-    "at": 38.38,
-    "dur": 1.56,
-    "text": "Amen."
-  },
-  "examen-still": {
-    "clip": "examen-still",
-    "at": 0,
-    "dur": 5.496,
-    "text": "Ask for light, to see this day as God sees it."
-  },
-  "examen-thanks": {
-    "clip": "examen-thanks",
-    "at": 0,
-    "dur": 6.456,
-    "text": "What was given to you today? Let one small thing come to mind."
-  },
-  "examen-walk": {
-    "clip": "examen-walk",
-    "at": 0,
-    "dur": 6.696,
-    "text": "Where did you feel close to God? Where did you feel far away?"
-  },
-  "examen-talk": {
-    "clip": "examen-talk",
-    "at": 0,
-    "dur": 5.808,
-    "text": "Choose one moment, and talk to God about it. Ask for mercy where you need it."
-  },
-  "examen-ahead": {
-    "clip": "examen-ahead",
-    "at": 0,
-    "dur": 4.944,
-    "text": "What grace will you need? Ask for it now."
+  "male": {
+    "read": {
+      "clip": "male/guide",
+      "at": 0.15,
+      "dur": 3.76,
+      "text": "Listen for a word or phrase that catches your attention."
+    },
+    "meditate": {
+      "clip": "male/guide",
+      "at": 4.41,
+      "dur": 3.74,
+      "text": "Listen again. What is this saying to you today?"
+    },
+    "pray": {
+      "clip": "male/guide",
+      "at": 8.65,
+      "dur": 5.22,
+      "text": "Listen a third time. What do you want to say to God in return?"
+    },
+    "contemplate": {
+      "clip": "male/guide",
+      "at": 13.93,
+      "dur": 5.78,
+      "text": "Listen once more. Then let the words go, and rest."
+    },
+    "word": {
+      "clip": "male/guide",
+      "at": 19.884,
+      "dur": 6.226,
+      "text": "Close your eyes. Bring your word to mind, as a quiet yes to God."
+    },
+    "return": {
+      "clip": "male/guide",
+      "at": 26.216,
+      "dur": 4.694,
+      "text": "Let the word go. Stay here a moment longer."
+    },
+    "morning": {
+      "clip": "male/guide",
+      "at": 31.153,
+      "dur": 2.207,
+      "text": "Begin with the morning."
+    },
+    "midday": {
+      "clip": "male/guide",
+      "at": 33.32,
+      "dur": 2.68,
+      "text": "Now the middle of the day."
+    },
+    "evening": {
+      "clip": "male/guide",
+      "at": 35.96,
+      "dur": 2.46,
+      "text": "Now this evening."
+    },
+    "amen": {
+      "clip": "male/guide",
+      "at": 38.38,
+      "dur": 1.56,
+      "text": "Amen."
+    },
+    "examen-still": {
+      "clip": "male/examen-still",
+      "at": 0,
+      "dur": 5.496,
+      "text": "Ask for light, to see this day as God sees it."
+    },
+    "examen-thanks": {
+      "clip": "male/examen-thanks",
+      "at": 0,
+      "dur": 6.456,
+      "text": "What was given to you today? Let one small thing come to mind."
+    },
+    "examen-walk": {
+      "clip": "male/examen-walk",
+      "at": 0,
+      "dur": 6.696,
+      "text": "Where did you feel close to God? Where did you feel far away?"
+    },
+    "examen-talk": {
+      "clip": "male/examen-talk",
+      "at": 0,
+      "dur": 5.808,
+      "text": "Choose one moment, and talk to God about it. Ask for mercy where you need it."
+    },
+    "examen-ahead": {
+      "clip": "male/examen-ahead",
+      "at": 0,
+      "dur": 4.944,
+      "text": "What grace will you need? Ask for it now."
+    }
   }
 }

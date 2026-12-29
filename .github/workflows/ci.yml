@@ -64,8 +64,9 @@ jobs:
         with:
           version: latest
 
-      - name: Install just
-        run: sudo apt-get update && sudo apt-get install -y just
+      # ffmpeg (with rubberband) slows and levels recordings, as on the Box.
+      - name: Install just and ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y just ffmpeg
 
       - name: Bootstrap
         run: just bootstrap

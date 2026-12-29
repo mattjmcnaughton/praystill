@@ -1,22 +1,31 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { passages } from "../content";
+import { fakeBackend } from "../lib/fakeBackend";
 import type { Settings } from "../session/timeline";
-import { ChoosePassage, SetUpLectio, SetUpWord, words } from "./BeforeYouPray";
+import {
+  ChoosePassage,
+  PickVerses,
+  type RecordStatus,
+  SetUpLectio,
+  SetUpWord,
+  words,
+} from "./BeforeYouPray";
 
 export default { title: "Screens/Before you pray" } satisfies Meta;
 type Story = StoryObj;
 
 const usual: Settings = { minutes: 10, bell: "Bowl", every: 2 };
 
-function Lectio({ recording = false, i = 0 }) {
+function Lectio({ status = "ready" as RecordStatus, i = 0, error = "" }) {
   const [settings, setSettings] = useState(usual);
   return (
     <SetUpLectio
       passage={passages[i]}
       settings={settings}
       onChange={setSettings}
-      recording={recording}
+      status={status}
+      error={error || null}
     />
   );
 }
@@ -26,8 +35,16 @@ function Word() {
   return <SetUpWord word={word} onWord={setWord} settings={settings} onChange={setSettings} />;
 }
 
-export const ChooseAPassage: Story = { render: () => <ChoosePassage /> };
+export const ChooseAPassage: Story = { render: () => <ChoosePassage backend={fakeBackend()} /> };
+/** Any verses of the Bible, up to twelve. */
+export const ChooseVerses: Story = { render: () => <PickVerses backend={fakeBackend()} /> };
 export const LectioSaved: Story = { render: () => <Lectio /> };
+/** Never heard in your voice: it is recorded once, with your key. */
+export const LectioNew: Story = { render: () => <Lectio status="new" i={3} /> };
 /** The first time a passage is chosen, its one recording is made here. */
-export const LectioRecording: Story = { render: () => <Lectio recording i={3} /> };
+export const LectioRecording: Story = { render: () => <Lectio status="recording" i={3} /> };
+export const LectioNeedsKey: Story = { render: () => <Lectio status="needs-key" i={3} /> };
+export const LectioRecordingFailed: Story = {
+  render: () => <Lectio status="new" i={3} error="Your OpenRouter account is out of credit." />,
+};
 export const ContemplativePrayer: Story = { render: () => <Word /> };

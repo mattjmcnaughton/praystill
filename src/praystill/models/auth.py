@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from praystill.models import Base
@@ -21,6 +21,11 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # "female" or "male": who reads passages and guides this person's prayers.
+    voice: Mapped[str] = mapped_column(String(16), server_default="female")
+    # Their own OpenRouter key, as Fernet ciphertext, and its last four characters.
+    model_key_ciphertext: Mapped[str | None] = mapped_column(Text)
+    model_key_hint: Mapped[str | None] = mapped_column(String(4))
 
 
 class BrowserSession(Base):

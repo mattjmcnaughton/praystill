@@ -1,4 +1,4 @@
-import { type Line, type Passage, guide } from "../content";
+import { type Line, type Passage, type Voice, guides } from "../content";
 
 export type BellName = "Bowl" | "Chapel" | "Handbell";
 export type Settings = { minutes: number; bell: BellName; every: number };
@@ -32,7 +32,8 @@ const quiet = (step: string, share: number, short: number, bells = false): Cue =
 });
 
 /** Four readings of one recording. The pauses grow, and the last silence is the longest. */
-export const lectio = (passage: Passage): Cue[] => {
+export const lectio = (passage: Passage, voice: Voice = "male"): Cue[] => {
+  const guide = guides[voice];
   const read = (step: string, gap: number): Cue => ({ step, kind: "read", passage, gap });
   return [
     bell("Read"),
@@ -53,7 +54,7 @@ export const lectio = (passage: Passage): Cue[] => {
   ];
 };
 
-export const oneWord = (): Cue[] => [
+export const oneWord = (voice: Voice = "male", guide = guides[voice]): Cue[] => [
   bell("Begin"),
   say("Begin", guide.word),
   quiet("Rest", 1, 16, true),
@@ -63,7 +64,7 @@ export const oneWord = (): Cue[] => [
   say("Return", guide.amen),
 ];
 
-export const examen = (): Cue[] => [
+export const examen = (voice: Voice = "male", guide = guides[voice]): Cue[] => [
   bell("still"),
   say("still", guide["examen-still"]),
   quiet("still", 1, 5),
@@ -128,7 +129,7 @@ export function layOut(cues: Cue[], settings: Settings, short = false): Timeline
       sounds.push({ start: t, clip: c.line.clip, at: c.line.at, dur: c.line.dur });
     if (c.kind === "read")
       for (const p of phrasesOf(c))
-        sounds.push({ start: t + p.start, clip: c.passage.id, at: p.at, dur: p.dur });
+        sounds.push({ start: t + p.start, clip: c.passage.clip, at: p.at, dur: p.dur });
     if (c.kind === "silence" && c.bells && settings.every) {
       const gap = short ? dur / 2 : settings.every * 60;
       // Not in the last half minute, where it would crowd the closing bell.

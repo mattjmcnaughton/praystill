@@ -61,3 +61,6 @@ storybook-static/
 
 # Voice lab recordings (explore/voice-lab)
 explore/voice-lab/cache/
+
+# Recordings made in development (AMP_DEPLOYMENT_DATA_DIRECTORY on the Box)
+.data/

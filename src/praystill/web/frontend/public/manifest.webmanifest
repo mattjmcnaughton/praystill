@@ -1,0 +1,13 @@
+{
+  "name": "Praystill",
+  "short_name": "Praystill",
+  "description": "Lectio divina, contemplative prayer and the examen",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#b7b4ab",
+  "theme_color": "#b7b4ab",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

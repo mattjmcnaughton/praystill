@@ -1,11 +1,19 @@
 import type { BellName, Timeline } from "./timeline";
 
 const RATE = 24000;
-const files = import.meta.glob<string>("../assets/audio/*.mp3", {
-  eager: true,
+// Loaded when first played, so a prayer fetches only its own voice's clips.
+const files = import.meta.glob<string>("../assets/audio/**/*.mp3", {
   query: "?url",
   import: "default",
 });
+
+/** A clip is a bundled file such as "male/guide", or a recording's URL on the server. */
+async function urlOf(clip: string) {
+  if (clip.startsWith("/")) return clip;
+  const file = files[`../assets/audio/${clip}.mp3`];
+  if (!file) throw new Error(`No clip ${clip}`);
+  return file();
+}
 
 const BELLS: Record<BellName, { pitch: number; strike: number; partials: number[][] }> = {
   Bowl: {
@@ -75,8 +83,12 @@ const decoded = new Map<string, Promise<AudioBuffer>>();
 function load(clip: string) {
   let buffer = decoded.get(clip);
   if (!buffer) {
-    buffer = fetch(files[`../assets/audio/${clip}.mp3`])
-      .then((r) => r.arrayBuffer())
+    buffer = urlOf(clip)
+      .then((url) => fetch(url, { credentials: "same-origin" }))
+      .then((r) => {
+        if (!r.ok) throw new Error(`Could not load ${clip}`);
+        return r.arrayBuffer();
+      })
       .then((data) => new OfflineAudioContext(1, 1, RATE).decodeAudioData(data));
     buffer.catch(() => decoded.delete(clip));
     decoded.set(clip, buffer);

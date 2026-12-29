@@ -1,14 +1,33 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { App } from "./App";
+import { fakeBackend } from "./lib/fakeBackend";
 
-/** The app from opening to good night, with sound. Silences last seconds unless you turn that off. */
+/**
+ * The app from opening to good night, with sound, against an in-memory server.
+ * Silences last seconds unless you turn that off. Psalm 130 is recorded already;
+ * choosing another records it.
+ */
+function WholeApp(props: {
+  startAt: "morning" | "evening";
+  shortSilences: boolean;
+  noKey?: boolean;
+}) {
+  const [backend] = useState(() => fakeBackend({ keyHint: props.noKey ? null : "4c2e" }));
+  return <App backend={backend} {...props} />;
+}
+
 const meta = {
   title: "Whole app",
-  component: App,
-  render: (args) => <App key={JSON.stringify(args)} {...args} />,
-} satisfies Meta<typeof App>;
+  component: WholeApp,
+  render: (args) => <WholeApp key={JSON.stringify(args)} {...args} />,
+} satisfies Meta<typeof WholeApp>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Morning: Story = { args: { startAt: "morning", shortSilences: true } };
 export const Evening: Story = { args: { startAt: "evening", shortSilences: true } };
+/** Someone who has not added an OpenRouter key yet. */
+export const WithoutAKey: Story = {
+  args: { startAt: "morning", shortSilences: true, noKey: true },
+};

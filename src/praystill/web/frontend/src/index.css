@@ -8,6 +8,9 @@
     --dim: #3b3832;
     --rule: rgb(25 23 19 / 0.26);
     @apply absolute inset-0 isolate flex flex-col px-8 pb-8 pt-14 font-sans text-base text-ink;
+    /* Full screen from the home screen: clear the clock and the home indicator. */
+    padding-top: max(3.5rem, calc(env(safe-area-inset-top) + 1.25rem));
+    padding-bottom: max(2rem, calc(env(safe-area-inset-bottom) + 0.75rem));
   }
   .screen.late {
     --ink: #ece7dd;

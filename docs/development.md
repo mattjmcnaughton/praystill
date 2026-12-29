@@ -37,7 +37,13 @@ docker compose up -d
 
 # Run migrations
 just migrate
+
+# Load the Berean Standard Bible (downloads about 8 MB, once)
+uv run python -m praystill.load_bible
 ```
+
+Recording a passage needs `ffmpeg` with the `rubberband` filter, and
+`MODEL_KEY_ENCRYPTION_KEY` in `.env` so you can save an OpenRouter key in Settings.
 
 ## Migrations
 

@@ -4,7 +4,7 @@ import type { Phrase } from "./content";
 /** A phone on a wide window; the whole window on an actual phone. */
 export const Phone = ({ children }: { children: ReactNode }) => (
   <div className="grid min-h-dvh place-items-center bg-[#e9e8e5] sm:py-6">
-    <div className="relative h-dvh w-full overflow-hidden sm:h-[844px] sm:w-[390px] sm:rounded-[46px] sm:shadow-[0_0_0_1px_#0002]">
+    <div className="relative h-dvh w-full overflow-hidden sm:h-[min(844px,calc(100dvh-48px))] sm:min-h-[640px] sm:w-[390px] sm:rounded-[46px] sm:shadow-[0_0_0_1px_#0002]">
       {children}
     </div>
   </div>
@@ -77,6 +77,49 @@ export function Row({
   );
 }
 
+/** A native picker, which on a phone opens the system's wheel. */
+export function Select<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  options: [T, string][];
+  value: T;
+  onChange?: (v: T) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="flex min-h-[46px] items-center border-t border-rule">
+      <span className="w-[92px] shrink-0 text-[15px] text-dim">{label}</span>
+      <select
+        value={String(value)}
+        disabled={disabled}
+        onChange={(e) => {
+          const picked = options.find(([v]) => String(v) === e.target.value);
+          if (picked) onChange?.(picked[0]);
+        }}
+        className="min-h-[46px] min-w-0 flex-1 appearance-none bg-transparent text-[17px] font-semibold underline decoration-[1.5px] underline-offset-[6px] disabled:text-dim"
+      >
+        {options.map(([v, text]) => (
+          <option key={v} value={String(v)}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** A quiet line under a control: an error, or what something will cost. */
+export const Note = ({ children, alert }: { children: ReactNode; alert?: boolean }) => (
+  <p className="mt-2 text-[15px] leading-snug" role={alert ? "alert" : undefined}>
+    {children}
+  </p>
+);
+
 export function Choice<T extends string | number>({
   label,
   options,
@@ -131,3 +174,14 @@ export function Passage({
     </div>
   );
 }
+
+export type SaveState = "saving" | "saved" | "failed" | undefined;
+
+/** Whether the prayer just prayed is saved. Never claims it before the server confirms. */
+export const Saved = ({ state }: { state: SaveState }) => (
+  <p className="mb-3 min-h-6 text-[15px] text-dim" aria-live="polite">
+    {state === "saving" && "Saving this prayer…"}
+    {state === "saved" && "Saved to your prayers."}
+    {state === "failed" && "Not confirmed as saved. Check Your prayers."}
+  </p>
+);

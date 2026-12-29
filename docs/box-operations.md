@@ -46,6 +46,14 @@ Sign-in (OIDC, such as an Auth0 application with the callback
 To let someone in, add their email to `OIDC_ALLOWED_EMAILS` and redeploy. A person
 sent back to `/?refused=1` has an unverified email or one not on the list.
 
+- Secret `MODEL_KEY_ENCRYPTION_KEY`: a Fernet key that encrypts each person's
+  OpenRouter key (`uv run python -c "from cryptography.fernet import Fernet;
+  print(Fernet.generate_key().decode())"`). Without it nobody can save a key, so no
+  new passage is recorded. Changing it makes every saved key unreadable: people add
+  theirs again.
+- Recordings are written under `AMP_DEPLOYMENT_DATA_DIRECTORY/recordings`, which
+  survives redeploys. Losing them costs a re-recording, a cent or two a passage; their
+  rows in `recording` then point at missing files, so delete those rows too.
 - Secret `DATABASE_URL`: the `praystill_app` URL on Neon's direct (not pooled)
   endpoint, `postgresql+asyncpg://praystill_app:<password>@<endpoint>/<db>?ssl=verify-full`.
   `.amp/box.yaml` points `PGSSLROOTCERT` at the system CA bundle.
@@ -80,6 +88,15 @@ Migrate from an orb with the owner credential, never from the Box:
 PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt \
 DATABASE_URL="<praystill_owner asyncpg URL with ?ssl=verify-full>" \
 just migrate
+```
+
+Load the Bible once, also with the owner credential. It does nothing if the verses
+are already there:
+
+```sh
+PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt \
+DATABASE_URL="<praystill_owner asyncpg URL with ?ssl=verify-full>" \
+uv run python -m praystill.load_bible
 ```
 
 ## Deploying

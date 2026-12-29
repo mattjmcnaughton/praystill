@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { type Light, Screen } from "../Wall";
 import { type Passage as PassageData, alone, movements } from "../content";
 import { type Placed, phrasesBegun } from "../session/timeline";
-import { Bar, BarButton, Button, Passage, Said, Top } from "../ui";
+import { Bar, BarButton, Button, Passage, Said, type SaveState, Saved, Top } from "../ui";
 
 type Controls = { paused?: boolean; onPause?: (on: boolean) => void; onEnd?: () => void };
 
@@ -101,8 +101,9 @@ export function Lectio({
 export function Kept({
   passage,
   kept,
+  saved,
   onDone,
-}: { passage: PassageData; kept: number | null; onDone?: () => void }) {
+}: { passage: PassageData; kept: number | null; saved?: SaveState; onDone?: () => void }) {
   return (
     <Screen light={{ through: 1 }}>
       <Top left={passage.ref} />
@@ -113,6 +114,7 @@ export function Kept({
       )}
       <div className="flex-1" />
       {kept !== null && <p className="mb-4 text-[16px]">Carry this with you today.</p>}
+      <Saved state={saved} />
       <Button onClick={onDone}>Done</Button>
     </Screen>
   );

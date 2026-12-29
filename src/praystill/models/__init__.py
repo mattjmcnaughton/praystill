@@ -12,5 +12,22 @@ class Base(DeclarativeBase):
 
 
 from praystill.models.auth import BrowserSession, LoginTransaction, User  # noqa: E402
+from praystill.models.prayer import (  # noqa: E402
+    BibleBook,
+    BibleVerse,
+    Passage,
+    PrayerSession,
+    Recording,
+)
 
-__all__ = ["Base", "BrowserSession", "LoginTransaction", "User"]
+__all__ = [
+    "Base",
+    "BibleBook",
+    "BibleVerse",
+    "BrowserSession",
+    "LoginTransaction",
+    "Passage",
+    "PrayerSession",
+    "Recording",
+    "User",
+]

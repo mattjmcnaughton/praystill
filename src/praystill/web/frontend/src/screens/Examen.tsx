@@ -1,6 +1,6 @@
 import { Screen } from "../Wall";
 import { clock, examenSteps, guide } from "../content";
-import { Bar, BarButton, Button, Heading, Top } from "../ui";
+import { Bar, BarButton, Button, Heading, type SaveState, Saved, Top } from "../ui";
 
 export type ExamenStep = (typeof examenSteps)[number]["id"];
 
@@ -91,7 +91,11 @@ export function Examen({
   );
 }
 
-export function GoodNight({ marks = [], onDone }: { marks?: number[]; onDone?: () => void }) {
+export function GoodNight({
+  marks = [],
+  saved,
+  onDone,
+}: { marks?: number[]; saved?: SaveState; onDone?: () => void }) {
   return (
     <Screen light={{ hour: 21.3 }}>
       <Top left="Monday night" />
@@ -100,6 +104,7 @@ export function GoodNight({ marks = [], onDone }: { marks?: number[]; onDone?: (
         {marks.length ? `You marked ${list(marks.map(clock))}.` : "You kept the day in silence."}
       </p>
       <div className="flex-1" />
+      <Saved state={saved} />
       <Button onClick={onDone}>Done</Button>
     </Screen>
   );

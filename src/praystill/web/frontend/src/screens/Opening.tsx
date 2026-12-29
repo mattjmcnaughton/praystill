@@ -1,23 +1,29 @@
 import { Screen } from "../Wall";
 import { quotes } from "../content";
-import { Row, Top } from "../ui";
+import { Bar, BarButton, Row, Top } from "../ui";
 
 export type Practice = "lectio" | "word" | "examen";
 
 export function Opening({
   time = "morning",
   kept,
+  keptWhen = "this morning",
   passage = "Psalm 130",
   now,
   onChoose,
+  onSettings,
+  onHistory,
 }: {
   time?: "morning" | "evening";
   /** The phrase kept from today's lectio, once there is one. */
   kept?: string;
+  keptWhen?: string;
   passage?: string;
   /** The real date and time. Stories leave it out and show a fixed one. */
   now?: Date;
   onChoose?: (p: Practice) => void;
+  onSettings?: () => void;
+  onHistory?: () => void;
 }) {
   const morning = time === "morning";
   const quote = quotes[time];
@@ -45,7 +51,7 @@ export function Opening({
       <div className="flex-1" />
       {kept && (
         <p className="mb-5 text-[16px] leading-snug">
-          <span className="block text-sm text-dim">Kept this morning</span>
+          <span className="block text-sm text-dim">Kept {keptWhen}</span>
           {kept}
         </p>
       )}
@@ -55,6 +61,10 @@ export function Opening({
         <Row title="Contemplative prayer" note="one word" onClick={() => onChoose?.("word")} />
         {morning && examen}
       </nav>
+      <Bar>
+        <BarButton onClick={onHistory}>Your prayers</BarButton>
+        <BarButton onClick={onSettings}>Settings</BarButton>
+      </Bar>
     </Screen>
   );
 }

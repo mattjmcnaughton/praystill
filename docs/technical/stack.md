@@ -24,6 +24,11 @@ Agreed on 2026-12-28, except where marked as assumed. Praystill is built and dep
 - **One audio file per prayer.** An iPhone stops sound a page makes live when it locks,
   but keeps playing a file, so each prayer is stitched into one file and the screen
   follows its position.
+- **Two readers, chosen by each person.** A woman's voice (ElevenLabs v4 `sarah`) and a
+  man's (`george`), both on OpenRouter's zero data retention list. A passage is recorded
+  once per voice. The guide's own lines ship with the app in both voices.
+- **Phrases end at real silences.** The voice's word times only say where to look; each
+  phrase ends at the nearest silence of 80 ms or more, as in the voice lab.
 - **ffmpeg is installed on the Box** (Ubuntu's package, with `rubberband`), not shipped in
   the release. A replacement Box needs it installed again.
 

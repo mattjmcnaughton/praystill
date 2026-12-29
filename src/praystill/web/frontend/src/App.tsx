@@ -1,42 +1,131 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { type Passage, alone, examenSteps, passages } from "./content";
-import { ChoosePassage, SetUpLectio, SetUpWord, words } from "./screens/BeforeYouPray";
+import { type Passage, examenSteps } from "./content";
+import type { Backend, PrayerIn, ServerPassage } from "./lib/backend";
+import { estimated, playable } from "./lib/backend";
+import {
+  ChoosePassage,
+  PickVerses,
+  SetUpLectio,
+  SetUpWord,
+  fitted,
+  words,
+} from "./screens/BeforeYouPray";
 import { Examen, type ExamenStep, GoodNight } from "./screens/Examen";
 import { Opening } from "./screens/Opening";
 import { Kept, Lectio, OneWord } from "./screens/Praying";
+import { History, SettingsScreen } from "./screens/Settings";
 import { touch } from "./session/sound";
 import { type Settings, examen, layOut, lectio, oneWord } from "./session/timeline";
 import { usePlayer } from "./session/usePlayer";
 
-type Place = "opening" | "choose" | "lectio" | "kept" | "word" | "examen" | "night";
+type Place =
+  | "opening"
+  | "choose"
+  | "pick"
+  | "lectio"
+  | "kept"
+  | "word"
+  | "examen"
+  | "night"
+  | "settings"
+  | "history";
 const PARTS_OF_DAY: Record<string, number> = { walk: 16.5, morning: 8, midday: 12.5, evening: 18 };
+// A prayer ended sooner than this is not saved.
+const WORTH_SAVING = 60_000;
 
 export function App({
+  backend,
   startAt = "morning",
   shortSilences = true,
   live = false,
 }: {
+  backend: Backend;
   startAt?: "morning" | "evening";
   shortSilences?: boolean;
   /** Show the real day and time on the opening screen. */
   live?: boolean;
 }) {
+  const queryClient = useQueryClient();
+  const me = useQuery({ queryKey: ["me"], queryFn: backend.me });
+  const voice = me.data?.voice ?? "female";
+
   const [time, setTime] = useState(startAt);
   const [place, setPlace] = useState<Place>("opening");
   const [settings, setSettings] = useState<Settings>({ minutes: 10, bell: "Bowl", every: 2 });
-  const [passage, setPassage] = useState<Passage>(passages[0]);
-  const [recorded, setRecorded] = useState(passages.slice(0, 3).map((p) => p.id));
+  const [passageId, setPassageId] = useState<number | null>(null);
   const [kept, setKept] = useState<number | null>(null);
-  const [today, setToday] = useState<string>();
   const [word, setWord] = useState(words[1]);
   const [hour, setHour] = useState(16.5);
   const [held, setHeld] = useState(false); // you are moving the light, so the guide waits
   const [marks, setMarks] = useState<number[]>([]);
   const [chosen, setChosen] = useState<number | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [settingsFrom, setSettingsFrom] = useState<Place>("opening");
+  const openSettings = (from: Place) => {
+    setSettingsFrom(from);
+    go("settings");
+  };
 
-  const player = usePlayer(() =>
-    setPlace((p) => (p === "lectio" ? "kept" : p === "examen" ? "night" : "opening")),
+  // The passage, read again every few seconds while someone else records it.
+  const server = useQuery({
+    queryKey: ["passage", passageId, voice],
+    queryFn: () => backend.passage(passageId as number),
+    enabled: passageId !== null,
+    refetchInterval: (q) => (q.state.data?.recording?.status === "recording" ? 3000 : false),
+  });
+  const ready = server.data ? playable(server.data) : null;
+  const passage: Passage | null = server.data ? estimated(server.data) : null;
+  const keep = (p: ServerPassage) => queryClient.setQueryData(["passage", p.id, voice], p);
+
+  const record = useMutation({
+    mutationFn: (id: number) => backend.record(id),
+    onSuccess: keep,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["passages"] }),
+  });
+
+  // Each prayer is saved once it ends, finished or not.
+  const save = useMutation({
+    mutationFn: (prayer: PrayerIn) => backend.savePrayer(prayer),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["me"], exact: true });
+      queryClient.invalidateQueries({ queryKey: ["prayers"], exact: true });
+    },
+  });
+  const started = useRef<{ at: Date; practice: PrayerIn["practice"]; settings: Settings } | null>(
+    null,
   );
+  const finish = (completed: boolean) => {
+    const s = started.current;
+    started.current = null;
+    if (!s) return;
+    const ended = new Date();
+    if (!completed && ended.getTime() - s.at.getTime() < WORTH_SAVING) return;
+    const lectioParts =
+      s.practice === "lectio" && passage
+        ? {
+            passage_id: Number(passage.id),
+            kept_phrase: kept === null ? undefined : passage.phrases[kept].text,
+          }
+        : {};
+    save.mutate({
+      practice: s.practice,
+      ...lectioParts,
+      ...(s.practice === "word" ? { word } : {}),
+      minutes: s.settings.minutes,
+      bell: s.settings.bell,
+      every: s.settings.every,
+      started_at: s.at.toISOString(),
+      ended_at: ended.toISOString(),
+      completed,
+    });
+  };
+
+  const player = usePlayer(() => {
+    finish(true);
+    setPlace((p) => (p === "lectio" ? "kept" : p === "examen" ? "night" : "opening"));
+  });
   const { now } = player;
   const change = (next: Settings) => {
     if (next.bell !== settings.bell) touch.bell(next.bell);
@@ -44,16 +133,28 @@ export function App({
   };
   const go = (to: Place) => {
     player.stop();
+    setStarting(false);
+    setStartError(null);
     setPlace(to);
   };
-
-  // The mock pretends to record a passage it has not saved. The real app would do it here.
-  const recording = place === "lectio" && !recorded.includes(passage.id);
-  useEffect(() => {
-    if (!recording) return;
-    const t = setTimeout(() => setRecorded((r) => [...r, passage.id]), 3500);
-    return () => clearTimeout(t);
-  }, [recording, passage.id]);
+  const begin = async (
+    practice: PrayerIn["practice"],
+    plan: Parameters<typeof player.start>[0],
+    chosenSettings: Settings,
+  ) => {
+    setStarting(true);
+    setStartError(null);
+    started.current = { at: new Date(), practice, settings: chosenSettings };
+    save.reset();
+    try {
+      await player.start(plan, chosenSettings.bell);
+    } catch {
+      started.current = null;
+      setStartError("The prayer could not start. Check your connection and try again.");
+    } finally {
+      setStarting(false);
+    }
+  };
 
   // After the third reading, the phrase you kept is heard once more on its own.
   const echoed = useRef(false);
@@ -61,11 +162,11 @@ export function App({
   const echo = inPrayer && now.into > 1.5;
   useEffect(() => {
     if (!inPrayer) echoed.current = false;
-    if (!echo || echoed.current || kept === null) return;
+    if (!echo || echoed.current || kept === null || !ready) return;
     echoed.current = true;
-    const p = passage.phrases[kept];
-    touch.phrase(passage.id, p.at, p.dur);
-  }, [inPrayer, echo, kept, passage]);
+    const p = ready.phrases[kept];
+    touch.phrase(ready.clip, p.at, p.dur);
+  }, [inPrayer, echo, kept, ready]);
 
   // In the examen the light goes to each part of the day as the guide names it.
   const part = place === "examen" && now ? PARTS_OF_DAY[now.cue.step] : undefined;
@@ -82,58 +183,105 @@ export function App({
   const controls = {
     paused: player.paused,
     onPause: player.pause,
-    onEnd: () => go("opening"),
+    onEnd: () => {
+      finish(false);
+      go("opening");
+    },
     onRing: () => touch.bell(settings.bell, 0.14),
   };
+  const saved = save.isPending
+    ? "saving"
+    : save.isSuccess
+      ? "saved"
+      : save.isError
+        ? "failed"
+        : undefined;
+
+  if (place === "settings")
+    return <SettingsScreen backend={backend} me={me.data} onBack={() => go(settingsFrom)} />;
+
+  if (place === "history") return <History backend={backend} onBack={() => go("opening")} />;
 
   if (place === "choose")
     return (
       <ChoosePassage
-        recorded={recorded}
+        backend={backend}
         onBack={() => go("opening")}
-        onChoose={(p) => {
-          setPassage(p);
+        onOther={() => go("pick")}
+        onChoose={(id) => {
+          setPassageId(id);
           setKept(null);
+          record.reset();
           go("lectio");
         }}
       />
     );
 
-  if (place === "lectio")
-    return now ? (
+  if (place === "pick")
+    return (
+      <PickVerses
+        backend={backend}
+        onBack={() => go("choose")}
+        onChosen={(p) => {
+          keep(p);
+          setPassageId(p.id);
+          setKept(null);
+          record.reset();
+          go("lectio");
+        }}
+      />
+    );
+
+  if (place === "lectio" && now && ready)
+    return (
       <Lectio
-        passage={passage}
+        passage={ready}
         {...now}
         kept={kept}
         onKeep={(i) => setKept(kept === i ? null : i)}
         {...controls}
       />
-    ) : (
+    );
+
+  if (place === "lectio") {
+    const status = ready
+      ? "ready"
+      : record.isPending || server.data?.recording?.status === "recording"
+        ? "recording"
+        : !me.data?.keys_enabled
+          ? "unavailable"
+          : !me.data?.model_key_hint
+            ? "needs-key"
+            : "new";
+    return (
       <SetUpLectio
         passage={passage}
         settings={settings}
-        recording={recording}
+        status={status}
+        voice={voice}
+        starting={starting}
+        error={
+          record.error?.message ??
+          startError ??
+          (server.isError ? "This passage could not be opened." : null)
+        }
         onChange={change}
         onBack={() => go("choose")}
+        onSettings={() => openSettings("lectio")}
+        onRecord={() => passageId !== null && record.mutate(passageId)}
         onBegin={() => {
+          if (!ready) return;
           touch.wake();
           setKept(null);
-          player.start(layOut(lectio(passage), settings, shortSilences), settings.bell);
+          const s = fitted(lectio(ready, voice), settings, [10, 15, 20]);
+          begin("lectio", layOut(lectio(ready, voice), s, shortSilences), s);
         }}
       />
     );
+  }
 
-  if (place === "kept")
-    return (
-      <Kept
-        passage={passage}
-        kept={kept}
-        onDone={() => {
-          if (kept !== null) setToday(alone(passage.phrases[kept].text));
-          go("opening");
-        }}
-      />
-    );
+  if (place === "kept" && passage)
+    return <Kept passage={passage} kept={kept} saved={saved} onDone={() => go("opening")} />;
 
   if (place === "word")
     return now ? (
@@ -142,12 +290,16 @@ export function App({
       <SetUpWord
         word={word}
         settings={settings}
+        voice={voice}
+        starting={starting}
+        error={startError}
         onWord={setWord}
         onChange={change}
         onBack={() => go("opening")}
         onBegin={() => {
           touch.wake();
-          player.start(layOut(oneWord(), settings, shortSilences), settings.bell);
+          const s = fitted(oneWord(voice), settings, [10, 20, 30]);
+          begin("word", layOut(oneWord(voice), s, shortSilences), s);
         }}
       />
     );
@@ -189,8 +341,16 @@ export function App({
           hold();
           setChosen(h);
         }}
-        onBack={() => (i ? jump(examenSteps[i - 1].id) : go("opening"))}
-        onNext={() => (i < 4 ? jump(examenSteps[i + 1].id) : go("night"))}
+        onBack={() => {
+          if (i) return jump(examenSteps[i - 1].id);
+          finish(false);
+          go("opening");
+        }}
+        onNext={() => {
+          if (i < 4) return jump(examenSteps[i + 1].id);
+          finish(true);
+          go("night");
+        }}
       />
     );
   }
@@ -199,6 +359,7 @@ export function App({
     return (
       <GoodNight
         marks={marks}
+        saved={saved}
         onDone={() => {
           setTime("evening");
           go("opening");
@@ -206,11 +367,17 @@ export function App({
       />
     );
 
+  const keptAt = me.data?.kept ? new Date(me.data.kept.at) : null;
+  const keptToday = keptAt && keptAt.toDateString() === new Date().toDateString();
   return (
     <Opening
       time={time}
-      kept={today}
+      kept={keptToday ? me.data?.kept?.phrase : undefined}
+      keptWhen={keptAt ? partOfDay(keptAt) : undefined}
+      passage={me.data?.last_passage?.reference ?? "choose a passage"}
       now={live ? new Date() : undefined}
+      onSettings={() => openSettings("opening")}
+      onHistory={() => go("history")}
       onChoose={(p) => {
         if (p === "lectio") return go("choose");
         if (p === "word") return go("word");
@@ -219,8 +386,12 @@ export function App({
         setHeld(false);
         setHour(16.5);
         setPlace("examen");
-        player.start(layOut(examen(), settings, shortSilences), settings.bell);
+        touch.wake();
+        begin("examen", layOut(examen(voice), settings, shortSilences), settings);
       }}
     />
   );
 }
+
+const partOfDay = (d: Date) =>
+  d.getHours() < 12 ? "this morning" : d.getHours() < 17 ? "this afternoon" : "this evening";

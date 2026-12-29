@@ -7,7 +7,8 @@ from fastapi import FastAPI
 from praystill.config import Settings, settings
 from praystill.logging import configure_logging
 from praystill.oidc import OIDCProvider
-from praystill.routers import auth, health
+from praystill.routers import auth, health, prayer
+from praystill.services.openrouter import OpenRouter
 from praystill.web.serve import mount_frontend
 
 
@@ -18,7 +19,9 @@ async def lifespan(app: FastAPI):
     yield
 
 
-def create_app(config: Settings = settings, oidc_provider=None) -> FastAPI:
+def create_app(
+    config: Settings = settings, oidc_provider=None, openrouter=None
+) -> FastAPI:
     """Create and configure the FastAPI application."""
     # The API docs describe every route; a public deployment does not serve them.
     docs = not config.is_production
@@ -35,9 +38,11 @@ def create_app(config: Settings = settings, oidc_provider=None) -> FastAPI:
     )
     app.state.settings = config
     app.state.oidc_provider = oidc_provider or OIDCProvider(config)
+    app.state.openrouter = openrouter or OpenRouter(config)
 
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(prayer.router)
 
     # Mount frontend static files (only serves if dist/ exists)
     mount_frontend(app)

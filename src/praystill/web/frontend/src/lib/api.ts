@@ -6,6 +6,8 @@ export class ApiError extends Error {
     message: string,
     /** "wrong_user": a different person signed in while the write was pending. */
     readonly kind: "http" | "wrong_user" = "http",
+    /** The server's own explanation, when it gave one in words. */
+    readonly detail?: string,
   ) {
     super(message);
   }
@@ -31,7 +33,9 @@ export async function readSession(): Promise<BrowserSession> {
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, { credentials: "same-origin", ...init });
   if (!res.ok) {
-    throw new ApiError(res.status, `API error: ${res.status} ${res.statusText}`);
+    const body = await res.json().catch(() => null);
+    const detail = typeof body?.detail === "string" ? body.detail : undefined;
+    throw new ApiError(res.status, `API error: ${res.status} ${res.statusText}`, "http", detail);
   }
   return res.json() as Promise<T>;
 }

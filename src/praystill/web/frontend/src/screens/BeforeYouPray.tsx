@@ -1,5 +1,8 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Screen } from "../Wall";
-import { type Passage, passages } from "../content";
+import type { Passage, Voice } from "../content";
+import type { Backend, ServerPassage } from "../lib/backend";
 import {
   type BellName,
   type Cue,
@@ -9,26 +12,140 @@ import {
   oneWord,
   silenceIn,
 } from "../session/timeline";
-import { Bar, BarButton, Button, Choice, Heading, Row, Top } from "../ui";
+import { Bar, BarButton, Button, Choice, Heading, Note, Row, Select, Top } from "../ui";
 
+/** Passages already recorded, newest first, and a way to choose any other. */
 export function ChoosePassage({
-  recorded = passages.slice(0, 3).map((p) => p.id),
+  backend,
   onChoose,
+  onOther,
   onBack,
-}: { recorded?: string[]; onChoose?: (p: Passage) => void; onBack?: () => void }) {
+}: {
+  backend: Backend;
+  onChoose?: (id: number) => void;
+  onOther?: () => void;
+  onBack?: () => void;
+}) {
+  const list = useQuery({ queryKey: ["passages"], queryFn: backend.passages });
   return (
     <Screen light={{ hour: 7.4 }}>
       <Top left="Lectio divina" />
       <Heading>Choose a passage</Heading>
       <div className="flex-1" />
-      {passages.map((p) => (
-        <Row
-          key={p.id}
-          title={p.ref}
-          note={recorded.includes(p.id) ? "saved" : "new"}
-          onClick={() => onChoose?.(p)}
+      <div className="-mx-8 max-h-[52dvh] overflow-y-auto px-8">
+        {list.isPending && <Note>Finding passages…</Note>}
+        {list.isError && <Note alert>The passages could not be loaded.</Note>}
+        {list.data?.map((p) => (
+          <Row
+            key={p.id}
+            title={p.reference}
+            note={p.ready ? "saved" : "new voice"}
+            onClick={() => onChoose?.(p.id)}
+          />
+        ))}
+      </div>
+      <Row title="Another passage" note="any verses" onClick={onOther} />
+      <Bar>
+        <BarButton onClick={onBack}>Back</BarButton>
+      </Bar>
+    </Screen>
+  );
+}
+
+const MAX_VERSES = 12;
+
+/** Any verses of the Berean Standard Bible, up to twelve at a time. */
+export function PickVerses({
+  backend,
+  onChosen,
+  onBack,
+}: {
+  backend: Backend;
+  onChosen?: (p: ServerPassage) => void;
+  onBack?: () => void;
+}) {
+  const [book, setBook] = useState("PSA");
+  const [chapter, setChapter] = useState(23);
+  const [range, setRange] = useState<[number, number]>([1, 3]);
+  const books = useQuery({
+    queryKey: ["books"],
+    queryFn: backend.books,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const verses = useQuery({
+    queryKey: ["chapter", book, chapter],
+    queryFn: () => backend.chapter(book, chapter),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const choose = useMutation({ mutationFn: backend.choose, onSuccess: onChosen });
+
+  const chapters = books.data?.find((b) => b.code === book)?.chapters ?? 1;
+  const count = verses.data?.length ?? 0;
+  const [first, last] = range;
+  const shown = verses.data?.filter((v) => v.verse >= first && v.verse <= last) ?? [];
+  const numbers = (from: number, to: number) =>
+    Array.from({ length: Math.max(0, to - from + 1) }, (_, i): [number, string] => [
+      from + i,
+      String(from + i),
+    ]);
+
+  return (
+    <Screen light={{ hour: 7.5 }}>
+      <Top left="Lectio divina" />
+      <Heading>Choose verses</Heading>
+      <div className="mt-5 min-h-0 flex-1 overflow-y-auto text-[17px] leading-[1.45]">
+        {verses.isError && <Note alert>This chapter could not be loaded.</Note>}
+        {shown.map((v) => (
+          <p key={v.verse} className="mb-2">
+            <sup className="mr-1 text-[12px] text-dim">{v.verse}</sup>
+            {v.text}
+          </p>
+        ))}
+      </div>
+      <div className="mt-3">
+        <Select
+          label="Book"
+          options={books.data?.map((b) => [b.code, b.common_name]) ?? [["PSA", "Psalms"]]}
+          value={book}
+          onChange={(b) => {
+            setBook(b);
+            setChapter(1);
+            setRange([1, 1]);
+          }}
         />
-      ))}
+        <Select
+          label="Chapter"
+          options={numbers(1, chapters)}
+          value={chapter}
+          onChange={(c) => {
+            setChapter(c);
+            setRange([1, 1]);
+          }}
+        />
+        <Select
+          label="From verse"
+          options={numbers(1, count || 1)}
+          value={first}
+          disabled={!count}
+          onChange={(f) => setRange([f, Math.min(Math.max(f, last), f + MAX_VERSES - 1)])}
+        />
+        <Select
+          label="To verse"
+          options={numbers(first, Math.min(count || first, first + MAX_VERSES - 1))}
+          value={last}
+          disabled={!count}
+          onChange={(l) => setRange([first, l])}
+        />
+      </div>
+      {choose.isError && <Note alert>{choose.error.message}</Note>}
+      <div className="mt-3">
+        <Button
+          disabled={!shown.length || choose.isPending}
+          onClick={() => choose.mutate({ book, chapter, first, last })}
+        >
+          {choose.isPending ? "Opening…" : "Pray with these verses"}
+        </Button>
+      </div>
       <Bar>
         <BarButton onClick={onBack}>Back</BarButton>
       </Bar>
@@ -42,9 +159,25 @@ const bells: [BellName, string][] = [
   ["Handbell", "handbell"],
 ];
 
+const fits = (cues: Cue[], minutes: number, settings: Settings) => {
+  try {
+    layOut(cues, { ...settings, minutes });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** The settings with the shortest length the spoken parts fit, if the chosen one is too short. */
+export function fitted(cues: Cue[], settings: Settings, lengths: number[]): Settings {
+  if (fits(cues, settings.minutes, settings)) return settings;
+  const minutes = lengths.find((n) => fits(cues, n, settings)) ?? lengths[lengths.length - 1];
+  return { ...settings, minutes };
+}
+
 function Settle({
   cues,
-  settings,
+  settings: chosen,
   lengths,
   onChange,
 }: {
@@ -53,6 +186,7 @@ function Settle({
   lengths: number[];
   onChange?: (s: Settings) => void;
 }) {
+  const settings = fitted(cues, chosen, lengths);
   const plan = layOut(cues, settings);
   const minutes = Math.round(silenceIn(plan) / 60);
   const rung = plan.sounds.filter((s) => "bell" in s).length;
@@ -64,7 +198,7 @@ function Settle({
       </p>
       <Choice
         label="Minutes"
-        options={lengths.map((n) => [n, String(n)])}
+        options={lengths.filter((n) => fits(cues, n, settings)).map((n) => [n, String(n)])}
         value={settings.minutes}
         onChange={(minutes) => set({ minutes })}
       />
@@ -88,40 +222,80 @@ function Settle({
   );
 }
 
+/**
+ * - `ready`: recorded in your voice.
+ * - `new`: never recorded in your voice; recording it spends your OpenRouter key once.
+ * - `recording`: its one recording is being made, by you or someone else.
+ * - `needs-key`: new, and you have not added an OpenRouter key.
+ * - `unavailable`: new, and this server cannot store keys.
+ */
+export type RecordStatus = "ready" | "new" | "recording" | "needs-key" | "unavailable";
+
 export function SetUpLectio({
   passage,
   settings,
-  recording = false,
+  status = "ready",
+  voice = "female",
+  starting = false,
+  error,
   onChange,
+  onRecord,
   onBegin,
   onBack,
+  onSettings,
 }: {
-  passage: Passage;
+  passage: Passage | null;
   settings: Settings;
-  /** The passage has never been heard before, so its one recording is being made. */
-  recording?: boolean;
+  status?: RecordStatus;
+  voice?: Voice;
+  starting?: boolean;
+  error?: string | null;
   onChange?: (s: Settings) => void;
+  onRecord?: () => void;
   onBegin?: () => void;
   onBack?: () => void;
+  onSettings?: () => void;
 }) {
+  const reader = voice === "female" ? "the woman’s voice" : "the man’s voice";
+  const letters = passage?.phrases.reduce((n, p) => n + p.text.length + 4, 0) ?? 0;
+  const cents = Math.max(1, Math.round(letters * 0.008));
   return (
     <Screen light={{ hour: 7.6 }}>
       <Top left="Lectio divina" />
-      <Heading>{passage.ref}</Heading>
+      <Heading>{passage?.ref ?? "…"}</Heading>
       <p className="mt-3 max-w-[270px] text-[17px] leading-snug">
         Four readings, each with a different way to listen.
       </p>
       <div className="flex-1" />
-      <Settle
-        cues={lectio(passage)}
-        settings={settings}
-        lengths={[10, 15, 20]}
-        onChange={onChange}
-      />
+      {passage && (
+        <Settle
+          cues={lectio(passage, voice)}
+          settings={settings}
+          lengths={[10, 15, 20]}
+          onChange={onChange}
+        />
+      )}
+      {status === "new" && (
+        <Note>
+          Not yet heard in {reader}. Recording it once costs about {cents}¢ from your OpenRouter
+          key, then it is saved for everyone.
+        </Note>
+      )}
+      {status === "needs-key" && (
+        <Note>New passages are recorded once, with your own OpenRouter key.</Note>
+      )}
+      {status === "unavailable" && <Note>New passages cannot be recorded on this server yet.</Note>}
+      {error && <Note alert>{error}</Note>}
       <div className="mt-3">
-        <Button onClick={onBegin} disabled={recording}>
-          {recording ? "Recording this passage once" : "Begin"}
-        </Button>
+        {status === "ready" && (
+          <Button onClick={onBegin} disabled={starting}>
+            {starting ? "Preparing the prayer…" : "Begin"}
+          </Button>
+        )}
+        {status === "recording" && <Button disabled>Recording this passage once</Button>}
+        {status === "new" && <Button onClick={onRecord}>Record this passage</Button>}
+        {status === "needs-key" && <Button onClick={onSettings}>Add your OpenRouter key</Button>}
+        {status === "unavailable" && <Button disabled>Begin</Button>}
       </div>
       <Bar>
         <BarButton onClick={onBack}>Back</BarButton>
@@ -135,6 +309,9 @@ export const words = ["Jesus", "peace", "mercy", "yes"];
 export function SetUpWord({
   word,
   settings,
+  voice = "female",
+  starting = false,
+  error,
   onWord,
   onChange,
   onBegin,
@@ -142,6 +319,9 @@ export function SetUpWord({
 }: {
   word: string;
   settings: Settings;
+  voice?: Voice;
+  starting?: boolean;
+  error?: string | null;
   onWord?: (w: string) => void;
   onChange?: (s: Settings) => void;
   onBegin?: () => void;
@@ -152,10 +332,18 @@ export function SetUpWord({
       <Top left="Contemplative prayer" />
       <p className="mt-16 text-[52px] font-light leading-none tracking-[-0.02em]">{word}</p>
       <div className="flex-1" />
-      <Settle cues={oneWord()} settings={settings} lengths={[10, 20, 30]} onChange={onChange} />
+      <Settle
+        cues={oneWord(voice)}
+        settings={settings}
+        lengths={[10, 20, 30]}
+        onChange={onChange}
+      />
       <Choice label="Word" options={words.map((w) => [w, w])} value={word} onChange={onWord} />
+      {error && <Note alert>{error}</Note>}
       <div className="mt-3">
-        <Button onClick={onBegin}>Begin</Button>
+        <Button onClick={onBegin} disabled={starting}>
+          {starting ? "Preparing the prayer…" : "Begin"}
+        </Button>
       </div>
       <Bar>
         <BarButton onClick={onBack}>Back</BarButton>

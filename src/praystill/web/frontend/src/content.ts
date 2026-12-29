@@ -3,11 +3,19 @@ import passageData from "./assets/passages.json";
 
 /** `at` and `dur` are where the phrase sits in the passage's one recording, in seconds. */
 export type Phrase = { text: string; indent: boolean; at: number; dur: number };
-export type Passage = { id: string; ref: string; phrases: Phrase[] };
+/** `clip` is the recording: a bundled clip name, or the server's URL for it. */
+export type Passage = { id: string; ref: string; clip: string; phrases: Phrase[] };
 export type Line = { clip: string; at: number; dur: number; text: string };
 
-export const passages: Passage[] = passageData;
-export const guide: Record<keyof typeof guideData, Line> = guideData;
+/** Who reads the passages and guides the prayer. */
+export type Voice = keyof typeof guideData;
+export type GuideLines = Record<keyof typeof guideData.male, Line>;
+
+/** Sample passages, recorded once for Storybook and tests. */
+export const passages: Passage[] = passageData.map((p) => ({ ...p, clip: `samples/${p.id}` }));
+export const guides: Record<Voice, GuideLines> = guideData;
+/** What the guide says. The words are the same in either voice. */
+export const guide = guides.male;
 
 export const quotes = {
   morning: {
