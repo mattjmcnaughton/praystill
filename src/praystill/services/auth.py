@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from praystill.config import Settings
 from praystill.models import BrowserSession, LoginTransaction, User
+from praystill.services import routines
 
 # The only pages sign-in may return to: a consent page. Anything else would let
 # a link send a freshly signed-in person elsewhere.
@@ -108,6 +109,8 @@ async def admit_identity(session: AsyncSession, claims: dict, config: Settings) 
                         issuer=config.oidc_issuer, subject=claims["sub"], email=""
                     )
                     session.add(user)
+                    await session.flush()
+                    session.add_all(routines.starters(user.id))
             except IntegrityError:  # a concurrent first sign-in created it
                 user = await session.scalar(select(User).where(*key))
         assert user is not None

@@ -4,7 +4,13 @@ import { type Passage as PassageData, alone, movements } from "../content";
 import { type Placed, phrasesBegun } from "../session/timeline";
 import { Bar, BarButton, Button, Passage, Said, type SaveState, Saved, Top } from "../ui";
 
-type Controls = { paused?: boolean; onPause?: (on: boolean) => void; onEnd?: () => void };
+type Controls = {
+  paused?: boolean;
+  onPause?: (on: boolean) => void;
+  onEnd?: () => void;
+  /** In a routine, where it is: "Night · 2 of 2". */
+  context?: string;
+};
 
 export const Running = ({ paused, onPause, onEnd }: Controls) => (
   <Bar>
@@ -70,7 +76,7 @@ export function Lectio({
   const resting = step === "Contemplate" && kind === "silence";
   return (
     <Screen light={light}>
-      <Top left={passage.ref} />
+      <Top left={passage.ref} right={controls.context} />
       {resting ? (
         <TouchWall onRing={onRing} />
       ) : (
@@ -139,7 +145,7 @@ export function OneWord({
   const showWord = resting && into < 6;
   return (
     <Screen light={{ through }}>
-      <Top left="Contemplative prayer" />
+      <Top left="Contemplative prayer" right={controls.context} />
       {resting ? (
         <TouchWall onRing={onRing}>
           <span

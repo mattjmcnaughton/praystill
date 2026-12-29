@@ -40,6 +40,7 @@ export function Reader({
   praying,
   prayError,
   onBack,
+  backLabel = "Back",
 }: {
   backend: Backend;
   at: Chapter;
@@ -54,6 +55,8 @@ export function Reader({
   praying?: boolean;
   prayError?: string | null;
   onBack?: () => void;
+  /** In a routine, reading ends with Done. */
+  backLabel?: string;
 }) {
   const queryClient = useQueryClient();
   const books = useQuery({ queryKey: ["books"], queryFn: backend.books, ...forever });
@@ -242,7 +245,7 @@ export function Reader({
           </div>
         ) : (
           <Bar>
-            <BarButton onClick={onBack}>Back</BarButton>
+            <BarButton onClick={onBack}>{backLabel}</BarButton>
             <BarButton onClick={onBooks}>Books</BarButton>
             <BarButton onClick={() => go(-1)}>‹ Before</BarButton>
             <BarButton onClick={() => go(1)}>Next ›</BarButton>

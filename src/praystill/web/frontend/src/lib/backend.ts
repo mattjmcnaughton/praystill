@@ -40,7 +40,28 @@ export type Me = {
   reminder_times: string[];
   /** The key a browser subscribes to reminders with; null when the server sends none. */
   push_key: string | null;
+  /** Every routine, oldest first. */
+  routines?: Routine[];
 };
+/** When home offers a routine. */
+export type Part = "morning" | "midday" | "night" | "any";
+/** One practice in a routine, with the settings its setup screen would ask for. */
+export type Step =
+  | { practice: "lectio"; minutes: number; passage: "next" | "choose" }
+  | { practice: "word"; minutes: number; word: string }
+  | { practice: "examen"; pace: "guided" | "own"; stretches: boolean; minutes: number }
+  | { practice: "memorize"; new: boolean }
+  | { practice: "read" };
+export type RoutineIn = {
+  name: string;
+  part: Part;
+  off: boolean;
+  /** The person's own date it is skipped for, and the date last prayed to the end. */
+  skipped_on: string | null;
+  done_on: string | null;
+  steps: Step[];
+};
+export type Routine = RoutineIn & { id: number };
 export type Reading = { book: string; chapter: number; verse: number; reference: string };
 export type Highlight = {
   reference: string;
@@ -160,6 +181,9 @@ export type Backend = {
   saveKey(key: string): Promise<unknown>;
   removeKey(): Promise<unknown>;
   setReminders(times: string[], timeZone: string): Promise<{ reminder_times: string[] }>;
+  createRoutine(routine: RoutineIn): Promise<Routine>;
+  updateRoutine(id: number, routine: RoutineIn): Promise<Routine>;
+  deleteRoutine(id: number): Promise<unknown>;
   signOut(): Promise<unknown>;
   books(): Promise<Book[]>;
   chapter(book: string, chapter: number): Promise<Verse[]>;
@@ -226,6 +250,11 @@ export const server: Backend = {
     explained(
       apiWrite("/api/me/reminders", { method: "PUT", body: { times, time_zone: timeZone } }),
     ),
+  createRoutine: (routine) =>
+    explained(apiWrite("/api/routines", { method: "POST", body: routine })),
+  updateRoutine: (id, routine) =>
+    explained(apiWrite(`/api/routines/${id}`, { method: "PUT", body: routine })),
+  deleteRoutine: (id) => explained(apiWrite(`/api/routines/${id}`, { method: "DELETE" })),
   signOut: () => apiWrite("/api/auth/logout", { method: "POST" }),
   books: () => apiFetch("/api/books"),
   chapter: (book, chapter) => apiFetch(`/api/books/${book}/chapters/${chapter}`),
@@ -281,6 +310,7 @@ export const guestServer: Backend = {
     memory_due: 0,
     reminder_times: [],
     push_key: null,
+    routines: [],
   }),
   passages: async () => [],
   passage: (id) => guestPassage((p) => p.id === id),

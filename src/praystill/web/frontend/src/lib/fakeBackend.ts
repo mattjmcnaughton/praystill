@@ -1,5 +1,6 @@
 import john15 from "../assets/john-15.json";
 import { type Voice, passages, starters } from "../content";
+import { startingRoutines } from "../routines";
 import type {
   AgentSettings,
   ApiKey,
@@ -8,6 +9,7 @@ import type {
   Me,
   MemoryCard,
   Prayer,
+  Routine,
   ServerPassage,
   Streak,
   ToolCall,
@@ -58,6 +60,8 @@ export function fakeBackend({
     reminder_times: reminders,
     push_key: "BFakeServerKeyForStorybookOnly",
   };
+  let routines: Routine[] = startingRoutines.map((r, i) => ({ ...structuredClone(r), id: i + 1 }));
+  let nextRoutine = routines.length + 1;
   const lit = new Map<string, Set<number>>();
   const verseText = (book: string, chapter: number) =>
     book === "JHN" && chapter === 15
@@ -126,7 +130,7 @@ export function fakeBackend({
   };
   return {
     saved,
-    me: () => later({ ...me, memory_due: dueToday().length }),
+    me: () => later({ ...me, memory_due: dueToday().length, routines }),
     keepPlace: async (at) => {
       const name = at.book === "JHN" ? "John" : at.book === "PSA" ? "Psalm" : "Matthew";
       me.reading = { ...at, reference: `${name} ${at.chapter}:${at.verse}` };
@@ -214,6 +218,21 @@ export function fakeBackend({
     setReminders: async (times) => {
       me.reminder_times = [...new Set(times.map((t) => `${t.slice(0, 5)}:00`))].sort();
       return later({ reminder_times: me.reminder_times });
+    },
+    createRoutine: async (routine) => {
+      const made = { ...structuredClone(routine), name: routine.name.trim(), id: nextRoutine++ };
+      routines = [...routines, made];
+      return later(made);
+    },
+    updateRoutine: async (id, routine) => {
+      const found = routines.find((r) => r.id === id);
+      if (!found) throw new Error("No such routine.");
+      Object.assign(found, structuredClone(routine), { name: routine.name.trim() });
+      return later(found);
+    },
+    deleteRoutine: async (id) => {
+      routines = routines.filter((r) => r.id !== id);
+      return later({});
     },
     signOut: () => later({}),
     books: () =>

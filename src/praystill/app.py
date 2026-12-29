@@ -9,7 +9,16 @@ from praystill.config import Settings, settings
 from praystill.logging import configure_logging
 from praystill.mcp import LazyMCP, MountMCP
 from praystill.oidc import OIDCProvider
-from praystill.routers import agent, auth, health, oauth, prayer, reading, reminders
+from praystill.routers import (
+    agent,
+    auth,
+    health,
+    oauth,
+    prayer,
+    reading,
+    reminders,
+    routines,
+)
 from praystill.services import conversation
 from praystill.services import reminders as reminder_service
 from praystill.services.openrouter import OpenRouter
@@ -56,6 +65,7 @@ def create_app(
     app.include_router(prayer.router)
     app.include_router(reading.router)
     app.include_router(reminders.router)
+    app.include_router(routines.router)
     app.include_router(agent.router)
     app.include_router(oauth.protocol)
     app.include_router(oauth.consent)

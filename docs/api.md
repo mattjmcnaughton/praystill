@@ -26,7 +26,7 @@ reader, `female` or `male`.
 
 | Method | Path | Description |
 | ------ | ---- | ----------- |
-| GET | `/api/me?today=` | Email, voice, the last four characters of their OpenRouter key, whether the server can store keys, the latest kept phrase, the last passage prayed, where they stopped reading (`reading`) and how many passages are due to review on `today`, their own date (`memory_due`), the daily `reminder_times`, and the `push_key` browsers subscribe with (`null` when the server sends no reminders) |
+| GET | `/api/me?today=` | Email, voice, the last four characters of their OpenRouter key, whether the server can store keys, the latest kept phrase, the last passage prayed, where they stopped reading (`reading`) and how many passages are due to review on `today`, their own date (`memory_due`), the daily `reminder_times`, the `push_key` browsers subscribe with (`null` when the server sends no reminders), and every one of their `routines`, oldest first |
 | PUT | `/api/me/voice` | `{"voice": "female" \| "male"}` |
 | PUT | `/api/me/model-key` | `{"key": "sk-or-…"}`; checked with OpenRouter, stored encrypted, never returned |
 | DELETE | `/api/me/model-key` | Forgets the key |
@@ -60,6 +60,26 @@ what is due; one more than a day from the server's is refused with `422`.
 | POST | `/api/memory` | `{"book", "chapter", "first", "last", "today"}` (up to 12 verses): splits them into parts of up to three verses and 75 words. The first new part is due today; each later part waits until the one before has two panes lit |
 | POST | `/api/memory/{id}/reviews` | `{"result": "good" \| "nearly" \| "again", "today"}`. The first review learns it (due tomorrow); then `good` lights a pane and waits 3, 7, 16, 35, 90 or 180 days, `nearly` repeats the wait, `again` drops two panes and returns tomorrow. A retry with the same `Idempotency-Key` counts once |
 | DELETE | `/api/memory/{id}` | Stop memorizing it; a part waiting for it starts today |
+
+## Routines
+
+Practices prayed one after another, in the person's order. No agent can call
+these (`PERSON_ONLY`). Everyone starts with Morning, Midday and Night, created at
+first sign-in. They are read with `/api/me`.
+
+A routine is `{"name", "part": "morning" | "midday" | "night" | "any", "off",
+"skipped_on", "done_on", "steps"}`. Home offers the first routine that is not
+`off` for the part of the day, else one for `any`. `skipped_on` and `done_on` are
+the person's own dates. Each of up to eight steps is a practice with its
+settings: `lectio` (`minutes` 10, 15 or 20; `passage` `next` or `choose`),
+`word` (`minutes` 5, 10, 20 or 30; `word`), `examen` (`pace` `guided` or `own`,
+`stretches`, `minutes` 5, 10 or 15), `memorize` (`new`) or `read`.
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| POST | `/api/routines` | Make a routine; at most 12 |
+| PUT | `/api/routines/{id}` | Replace a routine, including turning it off, skipping it for a day and marking it prayed |
+| DELETE | `/api/routines/{id}` | Delete it |
 
 ## Without signing in
 

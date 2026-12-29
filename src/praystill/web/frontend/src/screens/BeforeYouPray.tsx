@@ -360,6 +360,7 @@ export function SetUpLectio({
 }
 
 export const words = ["Jesus", "peace", "mercy", "yes"];
+export const wordLengths = [5, 10, 20, 30];
 
 export function SetUpWord({
   word,
@@ -389,12 +390,7 @@ export function SetUpWord({
         {word}
       </p>
       <div className="space flex-1" />
-      <Settle
-        cues={oneWord(voice)}
-        settings={settings}
-        lengths={[10, 20, 30]}
-        onChange={onChange}
-      />
+      <Settle cues={oneWord(voice)} settings={settings} lengths={wordLengths} onChange={onChange} />
       <Choice label="Word" options={words.map((w) => [w, w])} value={word} onChange={onWord} />
       {error && <Note alert>{error}</Note>}
       <div className="mt-3">

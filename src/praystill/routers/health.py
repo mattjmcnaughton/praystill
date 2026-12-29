@@ -15,7 +15,7 @@ router = APIRouter(tags=["health"])
 # only expand before the code switch (see docs/development.md). Revision ids
 # are zero-padded numbers (`just migration "add items"` makes the next one), so
 # they compare as strings. None means the project has no migrations yet.
-MIN_SCHEMA_REVISION: str | None = "0006"
+MIN_SCHEMA_REVISION: str | None = "0007"
 
 
 @router.get("/healthz")

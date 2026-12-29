@@ -217,3 +217,54 @@ describe("reading and memorizing", () => {
     expect(screen.getByRole("img", { name: "0 of 6 panes lit" })).toBeVisible();
   });
 });
+
+describe("routines", () => {
+  it("skips the morning routine for today, turns it off, and prays a new one through", async () => {
+    renderApp();
+    expect(await screen.findByText("Lectio divina, then Memorize")).toBeVisible();
+    await press("Not today");
+    expect(await screen.findByText("Skipped today")).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled());
+    await press("Undo");
+    expect(await screen.findByText("Your routine")).toBeVisible();
+
+    // Off: home stops offering it, and it is still there to turn back on.
+    await press(/^Morning/);
+    await press("Edit");
+    await press("off");
+    await press("Done");
+    expect(
+      await screen.findByText("Off. Home doesn’t offer it, but you can begin it here."),
+    ).toBeVisible();
+    await press("Back");
+    expect(await screen.findByRole("button", { name: "Your routines" })).toBeVisible();
+    expect(screen.queryByText("Lectio divina, then Memorize")).toBeNull();
+
+    await press("Your routines");
+    await press(/^New routine/);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Morning reading" } });
+    await press("morning");
+    for (const practice of ["Memorize", "Read"]) {
+      await press(/^Add a practice/);
+      await press(new RegExp(`^${practice}`));
+      if (practice === "Memorize") await press("reviews only");
+      await press("Done");
+    }
+    await press("Move Read earlier");
+    await press("Done");
+    expect(await screen.findByRole("heading", { name: "Morning reading" })).toBeVisible();
+    expect(screen.getByText("Read, then Memorize.")).toBeVisible();
+
+    await press("Begin");
+    await press("Done");
+    expect(await screen.findByText("Your place is kept.")).toBeVisible();
+    expect(screen.getByText("about 2 min · reviews only")).toBeVisible();
+    await press("Go on");
+    expect(await screen.findByRole("heading", { name: "Go in peace" })).toBeVisible();
+    const done = within(screen.getByRole("list", { name: "Practices" }));
+    expect(done.getByText("read")).toBeVisible();
+    expect(done.getByText("nothing due")).toBeVisible();
+    await press("Done");
+    expect(await screen.findByText("Prayed today")).toBeVisible();
+  });
+});

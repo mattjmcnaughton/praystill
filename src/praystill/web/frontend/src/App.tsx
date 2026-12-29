@@ -1,8 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { type ExamenStep, type Passage, examenSteps } from "./content";
-import type { Backend, MemoryCard, PrayerIn, ServerPassage, Verse, Verses } from "./lib/backend";
-import { estimated, playable } from "./lib/backend";
+import { type ExamenStep, type Passage, alone, clock, examenSteps } from "./content";
+import type {
+  Backend,
+  Me,
+  MemoryCard,
+  PrayerIn,
+  Routine,
+  RoutineIn,
+  ServerPassage,
+  Verse,
+  Verses,
+} from "./lib/backend";
+import { estimated, playable, today } from "./lib/backend";
+import { useConfirmedWrite } from "./lib/writes";
+import { nextPsalm, offered, partAt } from "./routines";
 import {
   ChoosePassage,
   PickVerses,
@@ -11,6 +23,7 @@ import {
   SetUpWord,
   examenLengths,
   fitted,
+  wordLengths,
   words,
 } from "./screens/BeforeYouPray";
 import { AgentsScreen } from "./screens/Agents";
@@ -22,6 +35,15 @@ import { Opening } from "./screens/Opening";
 import { Books, type Chapter, Highlights, Reader } from "./screens/Read";
 import { Review } from "./screens/Review";
 import { Kept, Lectio, OneWord } from "./screens/Praying";
+import {
+  Between,
+  EditRoutine,
+  RoutineDone,
+  RoutineList,
+  RoutineOnHome,
+  RoutineScreen,
+  type StepResult,
+} from "./screens/Routines";
 import { History, SettingsScreen } from "./screens/Settings";
 import { usePushLifecycle } from "./lib/push";
 import { touch } from "./session/sound";
@@ -54,7 +76,21 @@ type Place =
   | "highlights"
   | "memory"
   | "queue"
-  | "review";
+  | "review"
+  | "routines"
+  | "routine"
+  | "edit"
+  | "pause";
+/** A routine being prayed: the practice it is on, and what came of each. */
+type Run = { routine: Routine; i: number; results: (StepResult | undefined)[]; done: boolean };
+const blank: RoutineIn = {
+  name: "",
+  part: "any",
+  off: false,
+  skipped_on: null,
+  done_on: null,
+  steps: [],
+};
 const PARTS_OF_DAY: Record<string, number> = { walk: 16.5, morning: 8, midday: 12.5, evening: 18 };
 // A prayer ended sooner than this is not saved.
 const WORTH_SAVING = 60_000;
@@ -103,6 +139,17 @@ export function App({
     null,
   );
   const [reviewing, setReviewing] = useState<MemoryCard[]>([]);
+  const [routineId, setRoutineId] = useState<number | null>(null);
+  const [editing, setEditing] = useState<(RoutineIn & { id?: number }) | null>(null);
+  const [run, setRunState] = useState<Run | null>(null);
+  // The player's end and the practice screens read the run as it is now.
+  const running = useRef<Run | null>(null);
+  const setRun = (r: Run | null) => {
+    running.current = r;
+    setRunState(r);
+  };
+  const routines = me.data?.routines ?? [];
+  const selected = routines.find((r) => r.id === routineId);
   const read = (chapter: Chapter, verse: number | null = null, marked = false) => {
     setAt(chapter);
     setMark(marked ? verse : null);
@@ -187,6 +234,7 @@ export function App({
 
   const player = usePlayer(() => {
     finish(true);
+    if (running.current) return afterStep("prayed");
     setPlace((p) => (p === "lectio" ? "kept" : p === "examen" ? "night" : "opening"));
   });
   const { now } = player;
@@ -226,6 +274,149 @@ export function App({
     }
   };
 
+  // --- routines ---------------------------------------------------------------
+  const putRoutines = (change: (list: Routine[]) => Routine[]) =>
+    queryClient.setQueryData<Me>(["me"], (m) => m && { ...m, routines: change(m.routines ?? []) });
+  const changeRoutine = useConfirmedWrite({
+    write: ({ id, routine }: { id: number; routine: RoutineIn }) =>
+      backend.updateRoutine(id, routine),
+    queryKey: ["me"],
+    apply: (m: Me | undefined, r: Routine) =>
+      m && { ...m, routines: (m.routines ?? []).map((x) => (x.id === r.id ? r : x)) },
+  });
+  const saveRoutine = useMutation({
+    mutationFn: ({ id, ...routine }: RoutineIn & { id?: number }) =>
+      id === undefined ? backend.createRoutine(routine) : backend.updateRoutine(id, routine),
+    onSuccess: (r) => {
+      putRoutines((list) =>
+        list.some((x) => x.id === r.id) ? list.map((x) => (x.id === r.id ? r : x)) : [...list, r],
+      );
+      setRoutineId(r.id);
+      go("routine");
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["me"], exact: true }),
+  });
+  const deleteRoutine = useMutation({
+    mutationFn: (id: number) => backend.deleteRoutine(id),
+    onSuccess: (_, id) => {
+      putRoutines((list) => list.filter((x) => x.id !== id));
+      go("routines");
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["me"], exact: true }),
+  });
+  const edit = (routine: RoutineIn & { id?: number }) => {
+    saveRoutine.reset();
+    deleteRoutine.reset();
+    setEditing(routine);
+    go("edit");
+  };
+  const amend = (r: Routine, change: Partial<RoutineIn>) => {
+    const { id, ...body } = r;
+    changeRoutine.mutate({ id, routine: { ...body, ...change } });
+  };
+
+  // The next Psalm for a lectio step, chosen ahead so Begin can start its sound at once.
+  const upcoming = run && !run.done ? run.routine.steps.slice(run.i + 1, run.i + 2) : [];
+  const wantsPsalm = (place === "routine" ? (selected?.steps ?? []) : upcoming).some(
+    (s) => s.practice === "lectio" && s.passage === "next",
+  );
+  const known = useQuery({
+    queryKey: ["passages"],
+    queryFn: backend.passages,
+    enabled: wantsPsalm && (place === "routine" || place === "pause"),
+  });
+  const psalm = nextPsalm(me.data?.last_passage?.reference, known.data);
+  const nextPassage = useQuery({
+    queryKey: ["next-psalm", psalm, voice],
+    queryFn: () => backend.choose(psalm),
+    enabled: wantsPsalm && known.isFetched && (place === "routine" || place === "pause"),
+  });
+
+  /** Start the practice the run is on, with its settings, skipping its setup screen. */
+  const startStep = (r: Run) => {
+    const step = r.routine.steps[r.i];
+    // Memorize first loads today's reviews; until then the pause stays as it was.
+    if (step.practice !== "memorize") setRun(r);
+    if (step.practice === "word" || step.practice === "examen" || step.practice === "lectio")
+      touch.wake();
+    if (step.practice === "word") {
+      const s = fitted(oneWord(voice), { ...settings, minutes: step.minutes }, wordLengths);
+      setWord(step.word);
+      setSettings(s);
+      go("word");
+      begin("word", layOut(oneWord(voice), s, shortSilences), s);
+    } else if (step.practice === "examen") {
+      const s = fitted(
+        examen(voice, step.stretches),
+        { ...settings, minutes: step.minutes },
+        examenLengths,
+      );
+      setPace(step.pace);
+      setStretches(step.stretches);
+      setMarks([]);
+      setChosen(null);
+      setHour(16.5);
+      setSettings(s);
+      go("examen");
+      begin(
+        "examen",
+        step.pace === "own"
+          ? layOut(examenAtOwnPace(voice, step.stretches), s)
+          : layOut(examen(voice, step.stretches), s, shortSilences),
+        s,
+      );
+    } else if (step.practice === "lectio") {
+      const p = step.passage === "next" ? nextPassage.data : undefined;
+      if (!p) {
+        setGroup(null);
+        return go("choose");
+      }
+      keep(p);
+      open(p.id, "opening");
+      const ready = playable(p);
+      if (!ready) return;
+      const s = fitted(lectio(ready, voice), { ...settings, minutes: step.minutes }, [10, 15, 20]);
+      setSettings(s);
+      begin("lectio", layOut(lectio(ready, voice), s, shortSilences), s);
+    } else if (step.practice === "memorize") {
+      setStarting(true);
+      queryClient
+        .fetchQuery({ queryKey: ["memory"], queryFn: backend.memory, staleTime: 0 })
+        .then((m) => {
+          setRun(r);
+          const cards = step.new ? m.due : m.due.filter((c) => c.reviews > 0);
+          if (!cards.length) return afterStep("nothing");
+          setReviewing(cards);
+          go("review");
+        })
+        .catch(() => setStartError("Your passages could not be loaded. Try again."))
+        .finally(() => setStarting(false));
+    } else {
+      const at0 = me.data?.reading;
+      if (at0) read({ book: at0.book, chapter: at0.chapter }, at0.verse, true);
+      else read(at);
+    }
+  };
+  /** A practice in the run has ended: pause before the next, or finish. */
+  const afterStep = (result: StepResult) => {
+    const r = running.current;
+    if (!r) return;
+    const results = [...r.results];
+    results[r.i] = result;
+    const done = r.i >= r.routine.steps.length - 1;
+    setRun({ ...r, results, done });
+    if (done) finishRun(results);
+    go("pause");
+  };
+  const finishRun = (results: (StepResult | undefined)[]) => {
+    const r = running.current;
+    const latest = r && routines.find((x) => x.id === r.routine.id);
+    if (latest && results.some((x) => x === "prayed" || x === "ended"))
+      amend(latest, { done_on: today() });
+  };
+  /** Leave the practice on screen: in a routine, to the pause; otherwise home. */
+  const leave = (result: StepResult) => (running.current ? afterStep(result) : go("opening"));
+
   // After the third reading, the phrase you kept is heard once more on its own.
   const echoed = useRef(false);
   const inPrayer = now?.cue.step === "Pray" && now.cue.kind === "silence" && place === "lectio";
@@ -264,9 +455,10 @@ export function App({
     onPause: player.pause,
     onEnd: () => {
       finish(false);
-      go("opening");
+      leave("ended");
     },
     onRing: () => touch.bell(settings.bell, 0.14),
+    context: run ? `${run.routine.name} · ${run.i + 1} of ${run.routine.steps.length}` : undefined,
   };
   const saved = guest
     ? "guest"
@@ -277,6 +469,126 @@ export function App({
         : save.isError
           ? "failed"
           : undefined;
+
+  const nowDate = live ? new Date() : new Date(2026, 0, 5, time === "morning" ? 7 : 18, 40);
+  // As on the opening screen: morning light, or the evening's.
+  const wallHour = time === "morning" ? 7.4 : 18.4;
+  const night = partAt(nowDate) === "night";
+
+  if (place === "routines")
+    return (
+      <RoutineList
+        routines={routines}
+        hour={wallHour}
+        onOpen={(id) => {
+          setRoutineId(id);
+          go("routine");
+        }}
+        onNew={() => edit(blank)}
+        onBack={() => go("opening")}
+      />
+    );
+
+  if (place === "routine" && selected)
+    return (
+      <RoutineScreen
+        routine={selected}
+        hour={wallHour}
+        starting={starting}
+        error={startError}
+        onBegin={() => startStep({ routine: selected, i: 0, results: [], done: false })}
+        onBack={() => go("opening")}
+        onAll={() => go("routines")}
+        onEdit={() => edit(selected)}
+      />
+    );
+
+  if (place === "edit" && editing)
+    return (
+      <EditRoutine
+        key={editing.id ?? "new"}
+        routine={editing}
+        hour={wallHour}
+        saving={saveRoutine.isPending || deleteRoutine.isPending}
+        error={saveRoutine.error?.message ?? deleteRoutine.error?.message ?? null}
+        onSave={(r) => saveRoutine.mutate({ ...r, id: editing.id })}
+        onDelete={
+          editing.id === undefined ? undefined : () => deleteRoutine.mutate(editing.id as number)
+        }
+        onCancel={() => go(editing.id === undefined ? "routines" : "routine")}
+      />
+    );
+
+  if (place === "pause" && run) {
+    const step = run.routine.steps[run.i];
+    const result = run.results[run.i];
+    const prayer =
+      step.practice === "lectio" || step.practice === "word" || step.practice === "examen";
+    const phrase = kept !== null && passage ? alone(passage.phrases[kept].text) : null;
+    const said =
+      result === "ended"
+        ? "You stopped early."
+        : result === "nothing"
+          ? "Nothing to review today."
+          : step.practice === "lectio"
+            ? (phrase ?? "You kept this passage in silence.")
+            : step.practice === "word"
+              ? "Be still."
+              : step.practice === "examen"
+                ? marks.length
+                  ? `You marked ${new Intl.ListFormat("en-US").format(marks.map(clock))}.`
+                  : "You looked back on the day with God."
+                : step.practice === "memorize"
+                  ? "Your reviews are saved."
+                  : "Your place is kept.";
+    const stepSaved = prayer && (result === "prayed" || result === "ended") ? saved : undefined;
+    if (run.done) {
+      const lectioPrayed = run.routine.steps.some(
+        (s, i) => s.practice === "lectio" && run.results[i] === "prayed",
+      );
+      return (
+        <RoutineDone
+          routine={run.routine}
+          results={run.results}
+          night={night}
+          kept={lectioPrayed ? phrase : null}
+          saved={stepSaved}
+          onDone={() => {
+            setRun(null);
+            go("opening");
+          }}
+        />
+      );
+    }
+    return (
+      <Between
+        routine={run.routine}
+        at={run.i}
+        said={said}
+        saved={stepSaved}
+        skipped={result === "skipped"}
+        light={
+          step.practice === "lectio" || step.practice === "word"
+            ? { through: 1 }
+            : { hour: wallHour }
+        }
+        starting={starting}
+        error={startError}
+        onGoOn={() => startStep({ ...run, i: run.i + 1 })}
+        onEnd={() => {
+          setRun({ ...run, done: true });
+          finishRun(run.results);
+        }}
+        onSkip={() => {
+          const results = [...run.results];
+          results[run.i + 1] = "skipped";
+          const done = run.i + 1 >= run.routine.steps.length - 1;
+          setRun({ ...run, i: run.i + 1, results, done });
+          if (done) finishRun(results);
+        }}
+      />
+    );
+  }
 
   if (place === "settings")
     return (
@@ -325,7 +637,8 @@ export function App({
         onPray={(sel) => pray.mutate(sel)}
         praying={pray.isPending}
         prayError={pray.error?.message ?? null}
-        onBack={() => go("opening")}
+        backLabel={run ? "Done" : "Back"}
+        onBack={() => leave("prayed")}
       />
     );
 
@@ -382,8 +695,9 @@ export function App({
       <Review
         backend={backend}
         cards={reviewing}
-        onStop={() => go("memory")}
-        onHome={() => go("opening")}
+        homeLabel={run ? "Go on" : "Home"}
+        onStop={() => (run ? leave("ended") : go("memory"))}
+        onHome={() => leave("prayed")}
       />
     );
 
@@ -395,7 +709,7 @@ export function App({
         backend={backend}
         group={group}
         onGroup={setGroup}
-        onBack={() => go("opening")}
+        onBack={() => leave("skipped")}
         onOther={guest ? undefined : () => go("pick")}
         onChoose={open}
         onChosen={(p) => {
@@ -451,7 +765,7 @@ export function App({
           (server.isError ? "This passage could not be opened." : null)
         }
         onChange={change}
-        onBack={() => go(lectioFrom)}
+        onBack={() => (lectioFrom === "opening" ? leave("skipped") : go(lectioFrom))}
         onSettings={() => openSettings("lectio")}
         onRecord={() => passageId !== null && record.mutate(passageId)}
         onBegin={() => {
@@ -480,10 +794,10 @@ export function App({
         error={startError}
         onWord={setWord}
         onChange={change}
-        onBack={() => go("opening")}
+        onBack={() => leave("skipped")}
         onBegin={() => {
           touch.wake();
-          const s = fitted(oneWord(voice), settings, [10, 20, 30]);
+          const s = fitted(oneWord(voice), settings, wordLengths);
           begin("word", layOut(oneWord(voice), s, shortSilences), s);
         }}
       />
@@ -501,7 +815,7 @@ export function App({
         error={startError}
         onPace={setPace}
         onChange={change}
-        onBack={() => go("opening")}
+        onBack={() => leave("skipped")}
         onBegin={() => {
           touch.wake();
           setMarks([]);
@@ -551,7 +865,7 @@ export function App({
         onBack={() => {
           if (i) return jump(examenSteps[i - 1].id);
           finish(false);
-          go("opening");
+          leave("ended");
         }}
         onNext={() => {
           // During a stretch, Next goes on to the step's question.
@@ -561,6 +875,7 @@ export function App({
           // The guide's own Amen, then the bell. Pressing again skips them.
           if (at !== "night") return jump("night");
           finish(true);
+          if (running.current) return afterStep("prayed");
           go("night");
         }}
       />
@@ -589,6 +904,7 @@ export function App({
   };
   if (guest) return <Landing {...guest} onChoose={choosePractice} />;
 
+  const home = offered(routines, nowDate);
   const keptAt = me.data?.kept ? new Date(me.data.kept.at) : null;
   const keptToday = keptAt && keptAt.toDateString() === new Date().toDateString();
   return (
@@ -610,6 +926,21 @@ export function App({
       }}
       onMemorize={() => go("memory")}
       onChoose={choosePractice}
+      routine={
+        <RoutineOnHome
+          routine={home}
+          today={today()}
+          busy={changeRoutine.isPending}
+          onOpen={() => {
+            if (!home) return;
+            setRoutineId(home.id);
+            go("routine");
+          }}
+          onSkip={() => home && amend(home, { skipped_on: today() })}
+          onUndo={() => home && amend(home, { skipped_on: null })}
+          onAll={() => go("routines")}
+        />
+      }
     />
   );
 }

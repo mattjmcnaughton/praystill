@@ -36,7 +36,15 @@ from praystill.models import (
     Recording,
     User,
 )
-from praystill.services import memory, prayers, reading, recording, reminders, scripture
+from praystill.services import (
+    memory,
+    prayers,
+    reading,
+    recording,
+    reminders,
+    routines,
+    scripture,
+)
 from praystill.services.openrouter import OpenRouter
 
 
@@ -119,6 +127,7 @@ async def me(
         if last
         else None,
         reading=await reading.place(session, user),
+        routines=await routines.routines(session, user),
         memory_due=await memory.due_count(
             session, user, memory.checked(today) if today else datetime.now(UTC).date()
         ),

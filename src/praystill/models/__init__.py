@@ -28,6 +28,7 @@ from praystill.models.reading import (  # noqa: E402
     ReadingPlace,
 )
 from praystill.models.reminders import PushDevice, ReminderSend  # noqa: E402
+from praystill.models.routines import Routine  # noqa: E402
 
 __all__ = [
     "Highlight",
@@ -48,5 +49,6 @@ __all__ = [
     "PushDevice",
     "Recording",
     "ReminderSend",
+    "Routine",
     "User",
 ]

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Screen } from "../Wall";
 import { quotes } from "../content";
 import { Bar, BarButton, Row, Top } from "../ui";
@@ -18,6 +19,7 @@ export function Opening({
   due = 0,
   onRead,
   onMemorize,
+  routine,
 }: {
   time?: "morning" | "evening";
   /** The phrase kept from today's lectio, once there is one. */
@@ -36,6 +38,8 @@ export function Opening({
   due?: number;
   onRead?: () => void;
   onMemorize?: () => void;
+  /** The routine for this part of the day, above the single practices. */
+  routine?: ReactNode;
 }) {
   const morning = time === "morning";
   const quote = quotes[time];
@@ -69,6 +73,7 @@ export function Opening({
           {kept}
         </p>
       )}
+      {routine}
       <nav aria-label="Ways to pray and read">
         {!morning && examen}
         <Row title="Lectio divina" note={passage} onClick={() => onChoose?.("lectio")} />

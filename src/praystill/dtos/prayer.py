@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from praystill.dtos.routines import RoutineOut
+
 Voice = Literal["female", "male"]
 Practice = Literal["lectio", "word", "examen"]
 Bell = Literal["Bowl", "Chapel", "Handbell"]
@@ -104,6 +106,8 @@ class Me(BaseModel):
     # with; null when this server sends none.
     reminder_times: list[time]
     push_key: str | None
+    # Every routine, oldest first; home offers the one for the time of day.
+    routines: list[RoutineOut] = []
 
 
 class ChooseVoice(BaseModel):

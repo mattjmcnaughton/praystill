@@ -32,6 +32,7 @@ export function Review({
   seed = Date.now() % 100_000,
   onStop,
   onHome,
+  homeLabel = "Home",
 }: {
   backend: Backend;
   cards: MemoryCard[];
@@ -39,6 +40,8 @@ export function Review({
   /** Stop partway: what was finished is already sent. */
   onStop?: () => void;
   onHome?: () => void;
+  /** In a routine, the review ends with Go on. */
+  homeLabel?: string;
 }) {
   const queryClient = useQueryClient();
   const first = useMemo(() => plan(cards, seed), [cards, seed]);
@@ -79,7 +82,8 @@ export function Review({
     setK(k + 1);
   };
 
-  if (k >= list.length) return <Finished cards={cards} saved={saved} onHome={onHome} />;
+  if (k >= list.length)
+    return <Finished cards={cards} saved={saved} onHome={onHome} homeLabel={homeLabel} />;
   const e = list[k];
   const card = "card" in e ? cards[e.card] : null;
   const fresh = card && card.reviews === 0;
@@ -653,10 +657,12 @@ function Finished({
   cards,
   saved,
   onHome,
+  homeLabel,
 }: {
   cards: MemoryCard[];
   saved: Record<number, Saved>;
   onHome?: () => void;
+  homeLabel: string;
 }) {
   const [rest, setRest] = useState<number | null>(null);
   const phrase = firstSentence(cards[0]);
@@ -712,7 +718,7 @@ function Finished({
         <Button onClick={() => setRest(0)}>Stay with it a minute</Button>
       </div>
       <Bar>
-        <BarButton onClick={onHome}>Home</BarButton>
+        <BarButton onClick={onHome}>{homeLabel}</BarButton>
       </Bar>
     </Screen>
   );
