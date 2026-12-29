@@ -3,7 +3,7 @@ import type { Phrase } from "./content";
 
 /** The whole window. A short desktop window scrolls instead of crowding the wall. */
 export const Page = ({ children }: { children: ReactNode }) => (
-  <div className="relative h-dvh w-full overflow-hidden wide:min-h-[640px]">{children}</div>
+  <div className="relative h-[--app-h] w-full overflow-hidden wide:min-h-[640px]">{children}</div>
 );
 
 export const Top = ({ left, right }: { left: string; right?: string }) => (

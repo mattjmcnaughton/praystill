@@ -2,6 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  /* iOS paints any strip outside the page in the html color, and Safari tints its toolbars
+     from it: make that the wall, not white. */
+  html {
+    background: #b7b4ab;
+  }
+  html:has(.screen.late) {
+    background: #424246;
+  }
+  :root {
+    --app-h: 100dvh;
+  }
+  /* An iPhone Home Screen app (iOS 26) reports 100dvh one status bar short of the screen,
+     leaving a band at the bottom. There is no toolbar to collapse, so 100lvh is the screen. */
+  @supports (-webkit-touch-callout: none) {
+    @media (display-mode: standalone) {
+      :root {
+        --app-h: 100lvh;
+      }
+    }
+  }
+}
+
 @layer components {
   .screen {
     --ink: #191713;
