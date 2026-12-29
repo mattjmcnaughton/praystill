@@ -55,6 +55,7 @@ PERSON_ONLY = {
     "PATCH /api/conversations/{conversation_id}": "the conversation itself",
     "POST /api/conversations/{conversation_id}/turns": "the conversation itself",
     "GET /api/recordings/{recording_id}.mp3": "audio the app plays",
+    "GET /api/prayers/streak": "a quiet count on the person's own screen",
 }
 
 MODE_NAMES = {"read_only": "Read only", "apply_directly": "Apply directly"}

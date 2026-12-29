@@ -1,7 +1,7 @@
 """Request and reply bodies for scripture, recordings, prayers and settings."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -129,6 +129,14 @@ class PrayerOut(BaseModel):
     started_at: datetime
     ended_at: datetime
     completed: bool
+
+
+class PrayerStreak(BaseModel):
+    """The days prayed this past week, and weeks in a row with 4 or more."""
+
+    today: date
+    days: list[date]  # of the 7 days ending today, those with a prayer
+    weeks: int
 
 
 AgentMode = Literal["read_only", "apply_directly"]

@@ -53,6 +53,10 @@ export type Prayer = {
   completed: boolean;
 };
 
+/** In the person's time zone: of the 7 days ending `today`, the `days` they prayed
+ * (YYYY-MM-DD), and the `weeks` in a row with prayer on 4 or more days. */
+export type Streak = { today: string; days: string[]; weeks: number };
+
 export type AgentMode = "read_only" | "apply_directly";
 /** What agents may do: `agent_*` is the companion, `external_*` every outside agent. */
 export type AgentSettings = {
@@ -119,6 +123,7 @@ export type Backend = {
   record(id: number): Promise<ServerPassage>;
   savePrayer(prayer: PrayerIn): Promise<Prayer>;
   prayers(): Promise<Prayer[]>;
+  streak(timeZone: string): Promise<Streak>;
   agentSettings(): Promise<AgentSettings>;
   setAgentSettings(change: Partial<Omit<AgentSettings, "model">>): Promise<AgentSettings>;
   apiKeys(): Promise<ApiKey[]>;
@@ -156,6 +161,8 @@ export const server: Backend = {
   record: (id) => explained(apiWrite(`/api/passages/${id}/recording`, { method: "POST" })),
   savePrayer: (prayer) => explained(apiWrite("/api/prayers", { method: "POST", body: prayer })),
   prayers: () => apiFetch("/api/prayers", { cache: "no-store" }),
+  streak: (timeZone) =>
+    apiFetch(`/api/prayers/streak?tz=${encodeURIComponent(timeZone)}`, { cache: "no-store" }),
   agentSettings: () => apiFetch("/api/agent-settings", { cache: "no-store" }),
   setAgentSettings: (change) =>
     explained(apiWrite("/api/agent-settings", { method: "PUT", body: change })),

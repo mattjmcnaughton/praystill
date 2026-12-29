@@ -5,6 +5,9 @@ and so does the tool for that operation (`services/tools`), so a person in the
 app and an agent always go through the same rules.
 """
 
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +21,7 @@ from praystill.dtos.prayer import (
     PassageSummary,
     PrayerIn,
     PrayerOut,
+    PrayerStreak,
     RecordingOut,
     Verse,
     VerseHit,
@@ -251,3 +255,16 @@ async def recent_prayers(
     return [
         _prayer_out(p, ref) for p, ref in await prayers.recent(session, user, limit)
     ]
+
+
+async def prayer_streak(
+    session: AsyncSession, user: User, zone: ZoneInfo
+) -> PrayerStreak:
+    prayed = await prayers.days(session, user, zone)
+    today = prayers.today(zone)
+    week = [today - timedelta(i) for i in range(6, -1, -1)]
+    return PrayerStreak(
+        today=today,
+        days=[day for day in week if day in prayed],
+        weeks=prayers.weeks_in_a_row(prayed, today),
+    )

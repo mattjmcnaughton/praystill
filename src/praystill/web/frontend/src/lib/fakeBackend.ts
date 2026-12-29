@@ -7,6 +7,7 @@ import type {
   Me,
   Prayer,
   ServerPassage,
+  Streak,
   ToolCall,
   Turn,
 } from "./backend";
@@ -21,11 +22,16 @@ export function fakeBackend({
   replyMs = 700,
   keyHint = "4c2e" as string | null,
   conversations = [] as Conversation[],
+  prayers = [] as Prayer[],
+  streak = { today: "2026-12-29", days: [] as string[], weeks: 0 } as Streak,
 }: {
   recordMs?: number;
   replyMs?: number;
   keyHint?: string | null;
   conversations?: Conversation[];
+  /** Prayers already saved, newest first, with the streak they make. */
+  prayers?: Prayer[];
+  streak?: Streak;
 } = {}): Backend & { saved: Prayer[] } {
   const me: Me = {
     email: "friend@example.test",
@@ -36,7 +42,7 @@ export function fakeBackend({
     last_passage: null,
   };
   const recorded = new Set([`${passages[0].id}:male`, `${passages[0].id}:female`]);
-  const saved: Prayer[] = [];
+  const saved: Prayer[] = structuredClone(prayers);
   const agent: AgentSettings = {
     agent_mode: "apply_directly",
     external_agent_mode: "apply_directly",
@@ -142,6 +148,7 @@ export function fakeBackend({
       return later(row);
     },
     prayers: () => later(saved),
+    streak: () => later(streak),
     agentSettings: () => later(agent),
     setAgentSettings: async (change) => {
       Object.assign(agent, change);

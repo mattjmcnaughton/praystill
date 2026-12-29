@@ -112,6 +112,7 @@ export function App({
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["me"], exact: true });
       queryClient.invalidateQueries({ queryKey: ["prayers"], exact: true });
+      queryClient.invalidateQueries({ queryKey: ["streak"], exact: true });
     },
   });
   const started = useRef<{ at: Date; practice: PrayerIn["practice"]; settings: Settings } | null>(

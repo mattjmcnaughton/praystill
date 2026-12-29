@@ -6,6 +6,7 @@ the same one the agent tool for that route calls.
 
 from pathlib import Path
 from typing import Annotated
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
@@ -22,6 +23,7 @@ from praystill.dtos.prayer import (
     PassageSummary,
     PrayerIn,
     PrayerOut,
+    PrayerStreak,
     Verse,
     VerseHit,
 )
@@ -170,3 +172,17 @@ async def recent_prayers(
     session: Session, user: CurrentUser, limit: Annotated[int, Query(le=50)] = 20
 ) -> list[PrayerOut]:
     return await library.recent_prayers(session, user, limit)
+
+
+@router.get("/prayers/streak")
+async def prayer_streak(
+    session: Session,
+    user: CurrentUser,
+    tz: Annotated[str, Query(max_length=64, description="IANA time zone")],
+) -> PrayerStreak:
+    """The days you prayed this past week and your weeks in a row, in your time zone."""
+    try:
+        zone = ZoneInfo(tz)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise HTTPException(422, "Unknown time zone.") from None
+    return await library.prayer_streak(session, user, zone)
