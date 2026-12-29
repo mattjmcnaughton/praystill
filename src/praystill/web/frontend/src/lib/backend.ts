@@ -4,7 +4,12 @@ import { sendTurn } from "./agentStream";
 import { ApiError, apiFetch, apiWrite } from "./api";
 
 export type Book = { code: string; name: string; common_name: string; chapters: number };
-export type Verse = { verse: number; text: string };
+/** `lines` is a verse of poetry set as its lines; null for prose. */
+export type Verse = {
+  verse: number;
+  text: string;
+  lines?: { text: string; indent: boolean }[] | null;
+};
 export type PassageSummary = { id: number; reference: string; ready: boolean };
 export type Recording = {
   id: number;
@@ -27,7 +32,40 @@ export type Me = {
   keys_enabled: boolean;
   kept: { phrase: string; reference: string | null; at: string } | null;
   last_passage: PassageSummary | null;
+  /** Where the person stopped reading, such as John 15:4. */
+  reading: Reading | null;
+  /** Passages due in today's review. */
+  memory_due: number;
 };
+export type Reading = { book: string; chapter: number; verse: number; reference: string };
+export type Highlight = {
+  reference: string;
+  book: string;
+  chapter: number;
+  verse: number;
+  text: string;
+};
+export type ReviewResult = "good" | "nearly" | "again";
+/** A passage being memorized. `step` is how many of the six panes are lit. */
+export type MemoryItem = {
+  id: number;
+  reference: string;
+  book: string;
+  chapter: number;
+  first: number;
+  last: number;
+  step: number;
+  reviews: number;
+  /** The next review's day (YYYY-MM-DD), or null while it waits for the part before it. */
+  due_on: string | null;
+};
+/** A passage in today's review, with what its exercises need. */
+export type MemoryCard = MemoryItem & {
+  phrases: { text: string; indent: boolean }[];
+  recording: Recording | null;
+};
+export type Memory = { due: MemoryCard[]; items: MemoryItem[] };
+export type Verses = { book: string; chapter: number; first: number; last: number };
 export type Practice = "lectio" | "word" | "examen";
 export type PrayerIn = {
   practice: Practice;
@@ -106,6 +144,14 @@ export type Conversation = ConversationSummary & { turns: Turn[] };
 /** Everything the app asks of the server. Storybook and tests pass a fake. */
 export type Backend = {
   me(): Promise<Me>;
+  keepPlace(at: { book: string; chapter: number; verse: number }): Promise<Reading>;
+  chapterHighlights(book: string, chapter: number): Promise<number[]>;
+  highlight(book: string, chapter: number, verses: number[], on: boolean): Promise<number[]>;
+  highlights(): Promise<Highlight[]>;
+  memory(): Promise<Memory>;
+  memorize(verses: Verses): Promise<{ cards: MemoryCard[] }>;
+  review(id: number, result: ReviewResult): Promise<MemoryItem>;
+  forget(id: number): Promise<unknown>;
   setVoice(voice: Voice): Promise<unknown>;
   saveKey(key: string): Promise<unknown>;
   removeKey(): Promise<unknown>;
@@ -114,12 +160,7 @@ export type Backend = {
   chapter(book: string, chapter: number): Promise<Verse[]>;
   passages(): Promise<PassageSummary[]>;
   passage(id: number): Promise<ServerPassage>;
-  choose(verses: {
-    book: string;
-    chapter: number;
-    first: number;
-    last: number;
-  }): Promise<ServerPassage>;
+  choose(verses: Verses): Promise<ServerPassage>;
   record(id: number): Promise<ServerPassage>;
   savePrayer(prayer: PrayerIn): Promise<Prayer>;
   prayers(): Promise<Prayer[]>;
@@ -148,7 +189,26 @@ async function explained<T>(call: Promise<T>): Promise<T> {
 }
 
 export const server: Backend = {
-  me: () => apiFetch("/api/me", { cache: "no-store" }),
+  me: () => apiFetch(`/api/me?today=${today()}`, { cache: "no-store" }),
+  keepPlace: (at) => explained(apiWrite("/api/reading", { method: "PUT", body: at })),
+  chapterHighlights: (book, chapter) =>
+    apiFetch(`/api/books/${book}/chapters/${chapter}/highlights`, { cache: "no-store" }),
+  highlight: (book, chapter, verses, on) =>
+    explained(
+      apiWrite(`/api/books/${book}/chapters/${chapter}/highlights`, {
+        method: "PUT",
+        body: { verses, on },
+      }),
+    ),
+  highlights: () => apiFetch("/api/highlights", { cache: "no-store" }),
+  memory: () => apiFetch(`/api/memory?today=${today()}`, { cache: "no-store" }),
+  memorize: (verses) =>
+    explained(apiWrite("/api/memory", { method: "POST", body: { ...verses, today: today() } })),
+  review: (id, result) =>
+    explained(
+      apiWrite(`/api/memory/${id}/reviews`, { method: "POST", body: { result, today: today() } }),
+    ),
+  forget: (id) => explained(apiWrite(`/api/memory/${id}`, { method: "DELETE" })),
   setVoice: (voice) => explained(apiWrite("/api/me/voice", { method: "PUT", body: { voice } })),
   saveKey: (key) => explained(apiWrite("/api/me/model-key", { method: "PUT", body: { key } })),
   removeKey: () => explained(apiWrite("/api/me/model-key", { method: "DELETE" })),
@@ -180,6 +240,12 @@ export const server: Backend = {
   conversation: (id) => apiFetch(`/api/conversations/${id}`, { cache: "no-store" }),
   sendTurn,
 };
+
+/** The person's own date, YYYY-MM-DD, which decides what is due to review. */
+export function today(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 /** A recorded passage as the prayer plays it: phrases placed in its one file. */
 export function playable(p: ServerPassage): Passage | null {

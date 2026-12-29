@@ -5,7 +5,7 @@ and so does the tool for that operation (`services/tools`), so a person in the
 app and an agent always go through the same rules.
 """
 
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -22,7 +22,6 @@ from praystill.dtos.prayer import (
     PrayerIn,
     PrayerOut,
     PrayerStreak,
-    RecordingOut,
     Verse,
     VerseHit,
 )
@@ -34,22 +33,8 @@ from praystill.models import (
     Recording,
     User,
 )
-from praystill.services import prayers, recording, scripture
+from praystill.services import memory, prayers, reading, recording, scripture
 from praystill.services.openrouter import OpenRouter
-
-
-def _recording_out(row: Recording | None) -> RecordingOut | None:
-    if row is None:
-        return None
-    ready = row.status == "ready"
-    return RecordingOut(
-        id=row.id,
-        voice=row.voice,
-        status=row.status,
-        audio_url=f"/api/recordings/{row.id}.mp3" if ready else None,
-        duration=row.duration,
-        phrase_times=row.phrase_times if ready else None,
-    )
 
 
 async def _passage_out(
@@ -59,7 +44,7 @@ async def _passage_out(
         id=passage.id,
         reference=passage.reference,
         phrases=passage.phrases,
-        recording=_recording_out(await recording.find(session, passage.id, voice)),
+        recording=recording.as_out(await recording.find(session, passage.id, voice)),
     )
 
 
@@ -81,8 +66,11 @@ def _verse_text(verse: BibleVerse) -> str:
     return " ".join(line["text"] for line in verse.lines)
 
 
-async def me(session: AsyncSession, user: User, config: Settings) -> Me:
-    """Everything the opening screen shows, in one read."""
+async def me(
+    session: AsyncSession, user: User, config: Settings, today: date | None = None
+) -> Me:
+    """Everything the opening screen shows, in one read. ``today`` is the
+    person's own date, which decides how many passages are due to review."""
     kept_row = (
         await session.execute(
             select(PrayerSession, Passage.reference)
@@ -125,6 +113,10 @@ async def me(session: AsyncSession, user: User, config: Settings) -> Me:
         )
         if last
         else None,
+        reading=await reading.place(session, user),
+        memory_due=await memory.due_count(
+            session, user, memory.checked(today) if today else datetime.now(UTC).date()
+        ),
     )
 
 
@@ -149,7 +141,14 @@ async def chapter(session: AsyncSession, code: str, number: int) -> list[Verse]:
         .where(BibleVerse.book_code == code.upper(), BibleVerse.chapter == number)
         .order_by(BibleVerse.verse)
     )
-    return [Verse(verse=v.verse, text=_verse_text(v)) for v in rows]
+    return [
+        Verse(
+            verse=v.verse,
+            text=_verse_text(v),
+            lines=v.lines if any(line["indent"] for line in v.lines) else None,
+        )
+        for v in rows
+    ]
 
 
 async def search(session: AsyncSession, query: str, limit: int) -> list[VerseHit]:
@@ -238,7 +237,7 @@ async def record_passage(
         id=found.id,
         reference=found.reference,
         phrases=found.phrases,
-        recording=_recording_out(row),
+        recording=recording.as_out(row),
     )
 
 

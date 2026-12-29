@@ -1,3 +1,4 @@
+import john15 from "../assets/john-15.json";
 import { type Voice, passages, starters } from "../content";
 import type {
   AgentSettings,
@@ -5,12 +6,18 @@ import type {
   Backend,
   Conversation,
   Me,
+  MemoryCard,
   Prayer,
   ServerPassage,
   Streak,
   ToolCall,
   Turn,
 } from "./backend";
+import { today } from "./backend";
+
+/** The six-step schedule, as the server keeps it: days until the next review, by panes lit. */
+const INTERVALS = [1, 3, 7, 16, 35, 90, 180];
+const plusDays = (n: number) => today(new Date(Date.now() + n * 86_400_000));
 
 /**
  * An in-memory server for Storybook and tests, holding the sample passages.
@@ -24,6 +31,7 @@ export function fakeBackend({
   conversations = [] as Conversation[],
   prayers = [] as Prayer[],
   streak = { today: "2026-12-29", days: [] as string[], in_a_row: 0, longest: 0 } as Streak,
+  memorizing = false,
 }: {
   recordMs?: number;
   replyMs?: number;
@@ -32,6 +40,8 @@ export function fakeBackend({
   /** Prayers already saved, newest first, with the streak they make. */
   prayers?: Prayer[];
   streak?: Streak;
+  /** Start with four sample passages being memorized, three of them due today. */
+  memorizing?: boolean;
 } = {}): Backend & { saved: Prayer[] } {
   const me: Me = {
     email: "friend@example.test",
@@ -40,6 +50,40 @@ export function fakeBackend({
     keys_enabled: true,
     kept: null,
     last_passage: null,
+    reading: null,
+    memory_due: 0,
+  };
+  const lit = new Map<string, Set<number>>();
+  const verseText = (book: string, chapter: number) =>
+    book === "JHN" && chapter === 15
+      ? (john15 as [number, string][]).map(([verse, text]) => ({ verse, text }))
+      : Array.from({ length: 6 }, (_, i) => ({
+          verse: i + 1,
+          text: `Verse ${i + 1} of chapter ${chapter}, as the Berean Standard Bible has it.`,
+        }));
+  const sample = (i: number, step: number, due: number): MemoryCard => {
+    const p = passages[i];
+    return {
+      id: i + 1,
+      reference: p.ref,
+      book: "PSA",
+      chapter: 1,
+      first: 1,
+      last: 1,
+      step,
+      reviews: step + 2,
+      due_on: plusDays(due),
+      phrases: p.phrases.map(({ text, indent }) => ({ text, indent })),
+      recording: null,
+    };
+  };
+  const cards: MemoryCard[] = memorizing
+    ? [sample(2, 2, 0), sample(1, 1, 0), sample(0, 3, 0), sample(3, 4, 9)]
+    : [];
+  const isDue = (c: MemoryCard) => c.due_on !== null && c.due_on <= today();
+  const dueToday = () => {
+    const fresh = cards.filter((c) => c.reviews === 0 && isDue(c)).slice(0, 1);
+    return [...fresh, ...cards.filter((c) => c.reviews > 0 && isDue(c))];
   };
   const recorded = new Set([`${passages[0].id}:male`, `${passages[0].id}:female`]);
   const saved: Prayer[] = structuredClone(prayers);
@@ -76,7 +120,78 @@ export function fakeBackend({
   };
   return {
     saved,
-    me: () => later(me),
+    me: () => later({ ...me, memory_due: dueToday().length }),
+    keepPlace: async (at) => {
+      const name = at.book === "JHN" ? "John" : at.book === "PSA" ? "Psalm" : "Matthew";
+      me.reading = { ...at, reference: `${name} ${at.chapter}:${at.verse}` };
+      return later(me.reading);
+    },
+    chapterHighlights: (book, chapter) =>
+      later([...(lit.get(`${book} ${chapter}`) ?? [])].sort((a, b) => a - b)),
+    highlight: async (book, chapter, verses, on) => {
+      const set = lit.get(`${book} ${chapter}`) ?? new Set<number>();
+      for (const v of verses) on ? set.add(v) : set.delete(v);
+      lit.set(`${book} ${chapter}`, set);
+      return later([...set].sort((a, b) => a - b));
+    },
+    highlights: () =>
+      later(
+        [...lit.entries()].flatMap(([key, set]) => {
+          const [book, chapter] = key.split(" ");
+          return [...set].map((verse) => ({
+            reference: `${book === "JHN" ? "John" : book} ${chapter}:${verse}`,
+            book,
+            chapter: Number(chapter),
+            verse,
+            text: verseText(book, Number(chapter))[verse - 1]?.text ?? "",
+          }));
+        }),
+      ),
+    memory: () => later({ due: dueToday(), items: cards }),
+    memorize: async ({ book, chapter, first, last }) => {
+      const text = verseText(book, chapter)
+        .filter((v) => v.verse >= first && v.verse <= last)
+        .map((v) => v.text)
+        .join(" ");
+      const name = book === "JHN" ? "John" : book;
+      const card: MemoryCard = {
+        id: cards.length + 1,
+        reference: `${name} ${chapter}:${first === last ? first : `${first}–${last}`}`,
+        book,
+        chapter,
+        first,
+        last,
+        step: 0,
+        reviews: 0,
+        due_on: today(),
+        phrases: text.split(/(?<=[,;.?!])\s+/).map((t) => ({ text: t, indent: false })),
+        recording: null,
+      };
+      cards.unshift(card);
+      return later({ cards: [card] });
+    },
+    review: async (id, result) => {
+      const c = cards.find((x) => x.id === id);
+      if (!c) throw new Error("No such passage being memorized.");
+      if (c.reviews === 0) c.due_on = plusDays(1);
+      else if (result === "again") {
+        c.step = Math.max(0, c.step - 2);
+        c.due_on = plusDays(1);
+      } else {
+        if (result === "good") c.step = Math.min(6, c.step + 1);
+        c.due_on = plusDays(INTERVALS[c.step]);
+      }
+      c.reviews += 1;
+      const { phrases, recording, ...item } = c;
+      return later(item);
+    },
+    forget: async (id) => {
+      cards.splice(
+        cards.findIndex((c) => c.id === id),
+        1,
+      );
+      return later({ forgotten: id });
+    },
     setVoice: async (voice) => {
       me.voice = voice;
       return later({ voice });
@@ -95,14 +210,9 @@ export function fakeBackend({
       later([
         { code: "PSA", name: "Psalm", common_name: "Psalms", chapters: 150 },
         { code: "MAT", name: "Matthew", common_name: "Matthew", chapters: 28 },
+        { code: "JHN", name: "John", common_name: "John", chapters: 21 },
       ]),
-    chapter: (_book, chapter) =>
-      later(
-        Array.from({ length: 6 }, (_, i) => ({
-          verse: i + 1,
-          text: `Verse ${i + 1} of chapter ${chapter}, as the Berean Standard Bible has it.`,
-        })),
-      ),
+    chapter: (book, chapter) => later(verseText(book, chapter)),
     passages: () =>
       later(
         passages

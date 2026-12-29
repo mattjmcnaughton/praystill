@@ -4,6 +4,7 @@ Each route parses its request and calls one operation in `services/library`,
 the same one the agent tool for that route calls.
 """
 
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -37,9 +38,15 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 @router.get("/me")
-async def me(request: Request, session: Session, user: CurrentUser) -> Me:
-    """Everything the opening screen shows, in one read."""
-    return await library.me(session, user, request.app.state.settings)
+async def me(
+    request: Request,
+    session: Session,
+    user: CurrentUser,
+    today: Annotated[date | None, Query()] = None,
+) -> Me:
+    """Everything the opening screen shows, in one read. ``today`` is the
+    person's own date, for how many passages are due to review."""
+    return await library.me(session, user, request.app.state.settings, today)
 
 
 @router.put("/me/voice")

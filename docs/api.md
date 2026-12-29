@@ -26,12 +26,12 @@ reader, `female` or `male`.
 
 | Method | Path | Description |
 | ------ | ---- | ----------- |
-| GET | `/api/me` | Email, voice, the last four characters of their OpenRouter key, whether the server can store keys, the latest kept phrase and the last passage prayed |
+| GET | `/api/me?today=` | Email, voice, the last four characters of their OpenRouter key, whether the server can store keys, the latest kept phrase, the last passage prayed, where they stopped reading (`reading`) and how many passages are due to review on `today`, their own date (`memory_due`) |
 | PUT | `/api/me/voice` | `{"voice": "female" \| "male"}` |
 | PUT | `/api/me/model-key` | `{"key": "sk-or-…"}`; checked with OpenRouter, stored encrypted, never returned |
 | DELETE | `/api/me/model-key` | Forgets the key |
 | GET | `/api/books` | The 66 books of the BSB with their chapter counts |
-| GET | `/api/books/{code}/chapters/{n}` | That chapter's verses as text, for choosing |
+| GET | `/api/books/{code}/chapters/{n}` | That chapter's verses as text; verses of poetry also as their `lines` |
 | GET | `/api/passages` | Recorded passages, newest first; `ready` means recorded in your voice |
 | POST | `/api/passages` | `{"book", "chapter", "first", "last"}` (up to 12 verses): finds or makes the passage. Costs nothing |
 | GET | `/api/passages/{id}` | The passage, its phrases, and its recording in your voice, if any |
@@ -41,6 +41,22 @@ reader, `female` or `male`.
 | GET | `/api/prayers` | Your latest prayers, newest first |
 | GET | `/api/prayers/streak?tz=` | In your IANA time zone: `today`, the `days` of the last 7 you prayed, how many days `in_a_row` you have prayed (still standing today if it reached yesterday), and your `longest` run. A prayer ending before 3 am counts for the day before |
 | GET | `/api/scripture/search?q=` | Verses containing these words (Postgres full-text, English stems), best match first |
+
+## Reading and memorizing
+
+The person's own place, highlights and reviews. No agent can call these
+(`PERSON_ONLY`). `today` is the person's own date (`YYYY-MM-DD`), which decides
+what is due; one more than a day from the server's is refused with `422`.
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| PUT | `/api/reading` | `{"book", "chapter", "verse"}`: where the person read to |
+| GET, PUT | `/api/books/{code}/chapters/{n}/highlights` | The chapter's highlighted verse numbers; `{"verses": [4, 5], "on": true}` highlights them or, with `false`, takes the highlight away. Replies with the chapter's highlights |
+| GET | `/api/highlights` | Highlighted verses with their text, newest first |
+| GET | `/api/memory?today=` | `due`: today's review, a new passage first (one a day) then the most overdue, up to ten, with phrases and the recording in your voice. `items`: every passage being memorized |
+| POST | `/api/memory` | `{"book", "chapter", "first", "last", "today"}` (up to 12 verses): splits them into parts of up to three verses and 75 words. The first new part is due today; each later part waits until the one before has two panes lit |
+| POST | `/api/memory/{id}/reviews` | `{"result": "good" \| "nearly" \| "again", "today"}`. The first review learns it (due tomorrow); then `good` lights a pane and waits 3, 7, 16, 35, 90 or 180 days, `nearly` repeats the wait, `again` drops two panes and returns tomorrow. A retry with the same `Idempotency-Key` counts once |
+| DELETE | `/api/memory/{id}` | Stop memorizing it; a part waiting for it starts today |
 
 ## Companion and outside agents
 

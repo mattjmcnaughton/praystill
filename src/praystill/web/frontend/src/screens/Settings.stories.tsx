@@ -14,6 +14,8 @@ const me: Me = {
   keys_enabled: true,
   kept: null,
   last_passage: null,
+  reading: null,
+  memory_due: 0,
 };
 
 export const WithoutAKey: Story = {

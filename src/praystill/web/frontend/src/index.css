@@ -110,6 +110,68 @@
     opacity: var(--night);
   }
 
+  /* A highlighted verse: window light falling on the words, not a marker color. */
+  .lit {
+    background: linear-gradient(
+      rgb(246 241 227 / 0),
+      rgb(246 241 227 / 0.72) 18%,
+      rgb(246 241 227 / 0.72) 82%,
+      rgb(246 241 227 / 0)
+    );
+    box-shadow: 0 0 14px 2px rgb(246 241 227 / 0.35);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .late .lit {
+    background: rgb(246 241 227 / 0.16);
+    box-shadow: none;
+  }
+
+  /* How far a memorized passage has come: the window's six panes, lit one per review. */
+  .panes {
+    display: inline-grid;
+    grid-template-columns: repeat(2, 6px);
+    grid-auto-rows: 8px;
+    gap: 2px;
+    transform: skewY(21deg);
+    vertical-align: middle;
+  }
+  .panes i {
+    background: var(--rule);
+  }
+  .panes i.on {
+    background: #f6f1e3;
+    box-shadow: 0 0 4px rgb(246 241 227 / 0.9);
+  }
+
+  /* Progress through a review: the examen's hours, drawn without a thumb to drag. */
+  .track {
+    position: relative;
+    height: 28px;
+  }
+  .track::before {
+    content: "";
+    position: absolute;
+    inset: 14px 0 auto;
+    height: 1px;
+    background: var(--rule);
+  }
+  .track b {
+    position: absolute;
+    left: 0;
+    top: 14px;
+    height: 1px;
+    background: currentColor;
+  }
+  .track i {
+    position: absolute;
+    top: 0;
+    width: 4px;
+    height: 28px;
+    margin-left: -2px;
+    background: currentColor;
+  }
+
   .hours {
     @apply block h-11 w-full cursor-ew-resize appearance-none bg-transparent;
   }

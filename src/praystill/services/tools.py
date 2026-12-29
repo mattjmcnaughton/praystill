@@ -56,6 +56,18 @@ PERSON_ONLY = {
     "POST /api/conversations/{conversation_id}/turns": "the conversation itself",
     "GET /api/recordings/{recording_id}.mp3": "audio the app plays",
     "GET /api/prayers/streak": "a quiet count on the person's own screen",
+    "PUT /api/reading": "the person's own reading and memorizing",
+    "GET /api/books/{code}/chapters/{chapter}/highlights": (
+        "the person's own reading and memorizing"
+    ),
+    "PUT /api/books/{code}/chapters/{chapter}/highlights": (
+        "the person's own reading and memorizing"
+    ),
+    "GET /api/highlights": "the person's own reading and memorizing",
+    "GET /api/memory": "the person's own reading and memorizing",
+    "POST /api/memory": "the person's own reading and memorizing",
+    "POST /api/memory/{item_id}/reviews": "the person's own reading and memorizing",
+    "DELETE /api/memory/{item_id}": "the person's own reading and memorizing",
 }
 
 MODE_NAMES = {"read_only": "Read only", "apply_directly": "Apply directly"}

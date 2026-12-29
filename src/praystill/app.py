@@ -8,7 +8,7 @@ from praystill.config import Settings, settings
 from praystill.logging import configure_logging
 from praystill.mcp import LazyMCP, MountMCP
 from praystill.oidc import OIDCProvider
-from praystill.routers import agent, auth, health, oauth, prayer
+from praystill.routers import agent, auth, health, oauth, prayer, reading
 from praystill.services import conversation
 from praystill.services.openrouter import OpenRouter
 from praystill.web.serve import mount_frontend
@@ -49,6 +49,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(prayer.router)
+    app.include_router(reading.router)
     app.include_router(agent.router)
     app.include_router(oauth.protocol)
     app.include_router(oauth.consent)

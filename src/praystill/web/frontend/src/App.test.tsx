@@ -113,3 +113,50 @@ describe("the companion", () => {
     expect((await backend.agentSettings()).external_reads_prayers).toBe(false);
   });
 });
+
+describe("reading and memorizing", () => {
+  it("queues verses chosen while reading and reviews them through to the end", async () => {
+    renderApp();
+    await press(/^Read/);
+    await press("Books");
+    await press("15");
+    expect(await screen.findByRole("heading", { name: "John 15" })).toBeVisible();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^4/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^5/ }));
+    expect(await screen.findByText("John 15:4–5")).toBeVisible();
+    await press("Highlight");
+    expect(await screen.findByRole("button", { name: /^4/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: /^4/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^5/ }));
+    await press("Memorize");
+    await press("Learn it now");
+    expect(await screen.findByText("New · John 15:4–5")).toBeVisible();
+
+    // Answer every exercise: tap pieces until each is placed, take the first
+    // word offered, and go on, until the review ends on its phrase.
+    for (let i = 0; i < 12 && !screen.queryByText("Stay with it a minute"); i++) {
+      await screen.findByRole("button", { name: "Stop" });
+      for (let tries = 0; tries < 60 && !screen.queryByRole("button", { name: "Next" }); tries++) {
+        const pieces = screen
+          .queryAllByRole("button")
+          .filter((b) => b.className.includes("border-t border-rule py-2"));
+        if (!pieces.length) break;
+        fireEvent.click(pieces[tries % pieces.length]);
+      }
+      const offered = screen
+        .queryAllByRole("button", { name: /./ })
+        .find((b) => b.hasAttribute("aria-keyshortcuts"));
+      if (offered && !offered.hasAttribute("disabled")) fireEvent.click(offered);
+      fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    }
+    expect(await screen.findByText("Stay with it a minute")).toBeVisible();
+    // Learning it lights no pane and brings it back tomorrow, as the server confirmed.
+    expect(await screen.findByText("tomorrow")).toBeVisible();
+    expect(screen.getByRole("img", { name: "0 of 6 panes lit" })).toBeVisible();
+  });
+});

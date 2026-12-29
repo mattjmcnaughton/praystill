@@ -12,8 +12,12 @@ function WholeApp(props: {
   startAt: "morning" | "evening";
   shortSilences: boolean;
   noKey?: boolean;
+  /** Four passages being memorized, three due today. */
+  memorizing?: boolean;
 }) {
-  const [backend] = useState(() => fakeBackend({ keyHint: props.noKey ? null : "4c2e" }));
+  const [backend] = useState(() =>
+    fakeBackend({ keyHint: props.noKey ? null : "4c2e", memorizing: props.memorizing }),
+  );
   return <App backend={backend} {...props} />;
 }
 
@@ -30,4 +34,8 @@ export const Evening: Story = { args: { startAt: "evening", shortSilences: true 
 /** Someone who has not added an OpenRouter key yet. */
 export const WithoutAKey: Story = {
   args: { startAt: "morning", shortSilences: true, noKey: true },
+};
+/** Someone memorizing four passages, three of them due today. Read opens John 15. */
+export const Memorizing: Story = {
+  args: { startAt: "morning", shortSilences: true, memorizing: true },
 };

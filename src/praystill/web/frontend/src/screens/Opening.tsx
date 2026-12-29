@@ -14,6 +14,10 @@ export function Opening({
   onSettings,
   onHistory,
   onCompanion,
+  reading = "John 1",
+  due = 0,
+  onRead,
+  onMemorize,
 }: {
   time?: "morning" | "evening";
   /** The phrase kept from today's lectio, once there is one. */
@@ -26,6 +30,12 @@ export function Opening({
   onSettings?: () => void;
   onHistory?: () => void;
   onCompanion?: () => void;
+  /** Where reading picks up, such as John 15:4. */
+  reading?: string;
+  /** Passages due in today's review. */
+  due?: number;
+  onRead?: () => void;
+  onMemorize?: () => void;
 }) {
   const morning = time === "morning";
   const quote = quotes[time];
@@ -59,11 +69,13 @@ export function Opening({
           {kept}
         </p>
       )}
-      <nav aria-label="Ways to pray">
+      <nav aria-label="Ways to pray and read">
         {!morning && examen}
         <Row title="Lectio divina" note={passage} onClick={() => onChoose?.("lectio")} />
         <Row title="Contemplative prayer" note="one word" onClick={() => onChoose?.("word")} />
         {morning && examen}
+        <Row title="Read" note={reading} onClick={onRead} />
+        <Row title="Memorize" note={due ? `${due} today` : "nothing due"} onClick={onMemorize} />
       </nav>
       <Bar>
         <BarButton onClick={onHistory}>Your prayers</BarButton>

@@ -18,9 +18,16 @@ class Book(BaseModel):
     chapters: int
 
 
+class Phrase(BaseModel):
+    text: str
+    indent: bool
+
+
 class Verse(BaseModel):
     verse: int
     text: str
+    # A verse of poetry as its lines, so a reader can set them; None for prose.
+    lines: list[Phrase] | None = None
 
 
 class VerseHit(BaseModel):
@@ -29,11 +36,6 @@ class VerseHit(BaseModel):
     chapter: int
     verse: int
     text: str
-
-
-class Phrase(BaseModel):
-    text: str
-    indent: bool
 
 
 class PhraseTime(BaseModel):
@@ -78,6 +80,15 @@ class Kept(BaseModel):
     at: datetime
 
 
+class ReadingOut(BaseModel):
+    """Where someone stopped reading: "John 15:4"."""
+
+    book: str
+    chapter: int
+    verse: int
+    reference: str
+
+
 class Me(BaseModel):
     email: str
     voice: str
@@ -86,6 +97,9 @@ class Me(BaseModel):
     keys_enabled: bool
     kept: Kept | None
     last_passage: PassageSummary | None
+    # Where the person stopped reading, and how many passages are due today.
+    reading: ReadingOut | None = None
+    memory_due: int = 0
 
 
 class ChooseVoice(BaseModel):

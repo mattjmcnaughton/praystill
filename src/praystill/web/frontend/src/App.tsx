@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { type ExamenStep, type Passage, examenSteps } from "./content";
-import type { Backend, PrayerIn, ServerPassage } from "./lib/backend";
+import type { Backend, MemoryCard, PrayerIn, ServerPassage, Verse, Verses } from "./lib/backend";
 import { estimated, playable } from "./lib/backend";
 import {
   ChoosePassage,
@@ -16,7 +16,10 @@ import {
 import { AgentsScreen } from "./screens/Agents";
 import { Companion } from "./screens/Companion";
 import { Examen, GoodNight } from "./screens/Examen";
+import { MemoryHome, Queue } from "./screens/Memory";
 import { Opening } from "./screens/Opening";
+import { Books, type Chapter, Highlights, Reader } from "./screens/Read";
+import { Review } from "./screens/Review";
 import { Kept, Lectio, OneWord } from "./screens/Praying";
 import { History, SettingsScreen } from "./screens/Settings";
 import { touch } from "./session/sound";
@@ -43,7 +46,13 @@ type Place =
   | "settings"
   | "history"
   | "companion"
-  | "agents";
+  | "agents"
+  | "read"
+  | "books"
+  | "highlights"
+  | "memory"
+  | "queue"
+  | "review";
 const PARTS_OF_DAY: Record<string, number> = { walk: 16.5, morning: 8, midday: 12.5, evening: 18 };
 // A prayer ended sooner than this is not saved.
 const WORTH_SAVING = 60_000;
@@ -80,6 +89,20 @@ export function App({
   const [startError, setStartError] = useState<string | null>(null);
   const [settingsFrom, setSettingsFrom] = useState<Place>("opening");
   const [agentsFrom, setAgentsFrom] = useState<Place>("settings");
+  const [lectioFrom, setLectioFrom] = useState<Place>("choose");
+  const [at, setAt] = useState<Chapter>({ book: "JHN", chapter: 1 });
+  const [mark, setMark] = useState<number | null>(null);
+  const [openAt, setOpenAt] = useState<number | null>(null);
+  const [queued, setQueued] = useState<{ sel: Verses; reference: string; verses: Verse[] } | null>(
+    null,
+  );
+  const [reviewing, setReviewing] = useState<MemoryCard[]>([]);
+  const read = (chapter: Chapter, verse: number | null = null, marked = false) => {
+    setAt(chapter);
+    setMark(marked ? verse : null);
+    setOpenAt(marked ? null : verse);
+    go("read");
+  };
   const openSettings = (from: Place) => {
     setSettingsFrom(from);
     go("settings");
@@ -99,6 +122,14 @@ export function App({
   const ready = server.data ? playable(server.data) : null;
   const passage: Passage | null = server.data ? estimated(server.data) : null;
   const keep = (p: ServerPassage) => queryClient.setQueryData(["passage", p.id, voice], p);
+
+  const pray = useMutation({
+    mutationFn: (verses: Verses) => backend.choose(verses),
+    onSuccess: (p) => {
+      keep(p);
+      open(p.id, "read");
+    },
+  });
 
   const record = useMutation({
     mutationFn: (id: number) => backend.record(id),
@@ -163,7 +194,8 @@ export function App({
     setStartError(null);
     setPlace(to);
   };
-  const open = (id: number) => {
+  const open = (id: number, from: Place = "choose") => {
+    setLectioFrom(from);
     setPassageId(id);
     setKept(null);
     record.reset();
@@ -265,6 +297,88 @@ export function App({
       />
     );
 
+  if (place === "read")
+    return (
+      <Reader
+        backend={backend}
+        at={at}
+        mark={mark}
+        openAt={openAt}
+        onChapter={(next) => {
+          setAt(next);
+          setMark(null);
+          setOpenAt(null);
+        }}
+        onBooks={() => go("books")}
+        onMemorize={(sel, reference, verses) => {
+          setQueued({ sel, reference, verses });
+          go("queue");
+        }}
+        onPray={(sel) => pray.mutate(sel)}
+        praying={pray.isPending}
+        prayError={pray.error?.message ?? null}
+        onBack={() => go("opening")}
+      />
+    );
+
+  if (place === "books")
+    return (
+      <Books
+        backend={backend}
+        at={at}
+        onOpen={(c) => read(c)}
+        onHighlights={() => go("highlights")}
+        onBack={() => go("read")}
+      />
+    );
+
+  if (place === "highlights")
+    return (
+      <Highlights
+        backend={backend}
+        onOpen={(c, verse) => read(c, verse)}
+        onBack={() => go("books")}
+      />
+    );
+
+  if (place === "queue" && queued)
+    return (
+      <Queue
+        backend={backend}
+        {...queued}
+        onLearn={(cards) => {
+          setReviewing(cards);
+          go("review");
+        }}
+        onMemory={() => go("memory")}
+        onBack={() => go("read")}
+      />
+    );
+
+  if (place === "memory")
+    return (
+      <MemoryHome
+        backend={backend}
+        onBegin={(cards) => {
+          setReviewing(cards);
+          go("review");
+        }}
+        onRead={(item) => read({ book: item.book, chapter: item.chapter }, item.first)}
+        onAdd={() => go("read")}
+        onBack={() => go("opening")}
+      />
+    );
+
+  if (place === "review" && reviewing.length)
+    return (
+      <Review
+        backend={backend}
+        cards={reviewing}
+        onStop={() => go("memory")}
+        onHome={() => go("opening")}
+      />
+    );
+
   if (place === "history") return <History backend={backend} onBack={() => go("opening")} />;
 
   if (place === "choose")
@@ -329,7 +443,7 @@ export function App({
           (server.isError ? "This passage could not be opened." : null)
         }
         onChange={change}
-        onBack={() => go("choose")}
+        onBack={() => go(lectioFrom)}
         onSettings={() => openSettings("lectio")}
         onRecord={() => passageId !== null && record.mutate(passageId)}
         onBegin={() => {
@@ -470,6 +584,14 @@ export function App({
       onSettings={() => openSettings("opening")}
       onHistory={() => go("history")}
       onCompanion={() => go("companion")}
+      reading={me.data?.reading?.reference ?? "John 1"}
+      due={me.data?.memory_due ?? 0}
+      onRead={() => {
+        const r = me.data?.reading;
+        if (r) read({ book: r.book, chapter: r.chapter }, r.verse, true);
+        else read(at);
+      }}
+      onMemorize={() => go("memory")}
       onChoose={(p) => {
         if (p === "lectio") {
           setGroup(null);

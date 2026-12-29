@@ -21,8 +21,18 @@ from praystill.models.prayer import (  # noqa: E402
     PrayerSession,
     Recording,
 )
+from praystill.models.reading import (  # noqa: E402
+    Highlight,
+    MemoryItem,
+    MemoryReview,
+    ReadingPlace,
+)
 
 __all__ = [
+    "Highlight",
+    "MemoryItem",
+    "MemoryReview",
+    "ReadingPlace",
     "ApiKey",
     "Base",
     "Conversation",

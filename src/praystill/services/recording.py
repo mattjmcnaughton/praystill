@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from praystill.config import Settings
+from praystill.dtos.prayer import RecordingOut
 from praystill.models import Passage, Recording, User
 from praystill.services import model_keys
 from praystill.services.openrouter import OpenRouter
@@ -187,6 +188,21 @@ def recordings_dir(config: Settings) -> Path:
     path = Path(config.data_dir) / "recordings"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def as_out(row: Recording | None) -> RecordingOut | None:
+    """A recording as the app sees it: playable once it is ready."""
+    if row is None:
+        return None
+    ready = row.status == "ready"
+    return RecordingOut(
+        id=row.id,
+        voice=row.voice,
+        status=row.status,
+        audio_url=f"/api/recordings/{row.id}.mp3" if ready else None,
+        duration=row.duration,
+        phrase_times=row.phrase_times if ready else None,
+    )
 
 
 async def find(session: AsyncSession, passage_id: int, voice: str) -> Recording | None:
