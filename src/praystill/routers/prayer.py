@@ -180,7 +180,7 @@ async def prayer_streak(
     user: CurrentUser,
     tz: Annotated[str, Query(max_length=64, description="IANA time zone")],
 ) -> PrayerStreak:
-    """The days you prayed this past week and your weeks in a row, in your time zone."""
+    """The days you prayed this past week and your days in a row, in your time zone."""
     try:
         zone = ZoneInfo(tz)
     except (ZoneInfoNotFoundError, ValueError):

@@ -39,7 +39,7 @@ reader, `female` or `male`.
 | GET | `/api/recordings/{id}.mp3` | The recording, cached for a year |
 | POST | `/api/prayers` | Saves a prayer. A retry with the same `Idempotency-Key` returns the first save |
 | GET | `/api/prayers` | Your latest prayers, newest first |
-| GET | `/api/prayers/streak?tz=` | In your IANA time zone: `today`, the `days` of the last 7 you prayed, and `weeks` in a row (Monday to Sunday) with prayer on 4 or more days. A prayer ending before 3 am counts for the day before |
+| GET | `/api/prayers/streak?tz=` | In your IANA time zone: `today`, the `days` of the last 7 you prayed, how many days `in_a_row` you have prayed (still standing today if it reached yesterday), and your `longest` run. A prayer ending before 3 am counts for the day before |
 | GET | `/api/scripture/search?q=` | Verses containing these words (Postgres full-text, English stems), best match first |
 
 ## Companion and outside agents

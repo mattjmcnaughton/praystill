@@ -50,19 +50,27 @@ const week = [
 ];
 const days = ["2026-12-24", "2026-12-25", "2026-12-27", "2026-12-28"];
 
-export const WeeksInARow: Story = {
+export const DaysInARow: Story = {
   render: () => (
     <History
-      backend={fakeBackend({ prayers: week, streak: { today: "2026-12-29", days, weeks: 6 } })}
+      backend={fakeBackend({
+        prayers: week,
+        streak: { today: "2026-12-29", days, in_a_row: 2, longest: 12 },
+      })}
     />
   ),
 };
-export const NoWeeksYet: Story = {
+export const JustStarted: Story = {
   render: () => (
     <History
       backend={fakeBackend({
         prayers: week.slice(0, 2),
-        streak: { today: "2026-12-29", days: ["2026-12-27", "2026-12-28"], weeks: 0 },
+        streak: {
+          today: "2026-12-29",
+          days: ["2026-12-27", "2026-12-28"],
+          in_a_row: 2,
+          longest: 2,
+        },
       })}
     />
   ),

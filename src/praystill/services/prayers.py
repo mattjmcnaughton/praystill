@@ -67,8 +67,6 @@ async def recent(
 # A prayer that ends before 3 am belongs to the evening before, so a late examen
 # lands on the day it looks back on.
 DAY_STARTS = timedelta(hours=3)
-# A week, Monday to Sunday, counts toward the streak with prayer on this many days.
-DAYS_A_WEEK = 4
 
 
 def today(zone: ZoneInfo) -> date:
@@ -86,15 +84,18 @@ async def days(session: AsyncSession, user: User, zone: ZoneInfo) -> set[date]:
     return set(rows)
 
 
-def weeks_in_a_row(prayed: set[date], today: date) -> int:
-    """Weeks in a row with prayer on DAYS_A_WEEK days. This week counts once it
-    gets there; until then the streak is the run of weeks before it."""
-
-    def counts(monday: date) -> bool:
-        return sum(monday + timedelta(i) in prayed for i in range(7)) >= DAYS_A_WEEK
-
-    monday = today - timedelta(today.weekday())
-    weeks = 1 if counts(monday) else 0
-    while counts(monday := monday - timedelta(7)):
-        weeks += 1
-    return weeks
+def days_in_a_row(prayed: set[date], today: date) -> tuple[int, int]:
+    """The current run of days prayed and the longest. The current run still
+    stands today if it reached yesterday."""
+    day = today if today in prayed else today - timedelta(1)
+    current = 0
+    while day in prayed:
+        current, day = current + 1, day - timedelta(1)
+    longest = 0
+    for first in prayed:
+        if first - timedelta(1) not in prayed:
+            n = 1
+            while first + timedelta(n) in prayed:
+                n += 1
+            longest = max(longest, n)
+    return current, longest

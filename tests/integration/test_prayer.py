@@ -336,16 +336,14 @@ def test_the_streak_counts_days_where_the_person_is(world, frozen_clock) -> None
         assert author.post("/api/prayers", json=prayer).status_code == 200
 
     for ended in [
-        # Dec 24 to 30: three days, which breaks the run.
         "2029-12-24T12:00Z",
         "2029-12-26T12:00Z",
         "2029-12-28T12:00Z",
-        # Dec 31 to Jan 6: four days.
         "2029-12-31T12:00Z",
         "2030-01-02T12:00Z",
         "2030-01-04T12:00Z",
         "2030-01-06T12:00Z",
-        # Jan 7 to 13: four days, twice on the 8th, the last at 11:30 pm Sunday.
+        # Twice on the 8th, and the last at 11:30 pm Sunday in New York.
         "2030-01-07T12:00Z",
         "2030-01-08T12:00Z",
         "2030-01-08T20:00Z",
@@ -360,25 +358,20 @@ def test_the_streak_counts_days_where_the_person_is(world, frozen_clock) -> None
     assert new_york == {
         "today": "2030-01-15",
         "days": ["2030-01-10", "2030-01-13", "2030-01-14"],
-        "weeks": 2,
+        "in_a_row": 2,  # Sunday and Monday; today is still to come
+        "longest": 3,  # Jan 6 to 8
     }
-    # In UTC the Sunday prayer falls on Monday, leaving Jan 7 to 13 three days.
+    # In UTC the Sunday prayer falls on Monday and the late examen on Tuesday.
     utc = author.get("/api/prayers/streak?tz=UTC").json()
-    assert utc == {
-        "today": "2030-01-15",
-        "days": ["2030-01-10", "2030-01-14", "2030-01-15"],
-        "weeks": 0,
-    }
+    assert utc["days"] == ["2030-01-10", "2030-01-14", "2030-01-15"]
 
-    # Three more days make four this week, and only then does this week count.
-    weeks = []
-    for ended in ["2030-01-15T13:00Z", "2030-01-16T13:00Z", "2030-01-17T13:00Z"]:
-        frozen_clock.move_to(ended)
-        pray(ended)
-        weeks.append(
-            author.get("/api/prayers/streak?tz=America/New_York").json()["weeks"]
-        )
-    assert weeks == [2, 2, 3]
+    # A missed day ends the run but not the longest.
+    frozen_clock.move_to("2030-01-17T13:00Z")
+    late = author.get("/api/prayers/streak?tz=America/New_York").json()
+    assert (late["in_a_row"], late["longest"]) == (0, 3)
+    pray("2030-01-17T13:00Z")
+    late = author.get("/api/prayers/streak?tz=America/New_York").json()
+    assert (late["in_a_row"], late["longest"]) == (1, 3)
 
     assert second.get("/api/prayers/streak?tz=America/New_York").json()["days"] == []
     assert author.get("/api/prayers/streak?tz=Mars/Olympus").status_code == 422

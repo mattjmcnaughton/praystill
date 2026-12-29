@@ -54,8 +54,8 @@ export type Prayer = {
 };
 
 /** In the person's time zone: of the 7 days ending `today`, the `days` they prayed
- * (YYYY-MM-DD), and the `weeks` in a row with prayer on 4 or more days. */
-export type Streak = { today: string; days: string[]; weeks: number };
+ * (YYYY-MM-DD), the days `in_a_row` they have prayed, and their `longest` run. */
+export type Streak = { today: string; days: string[]; in_a_row: number; longest: number };
 
 export type AgentMode = "read_only" | "apply_directly";
 /** What agents may do: `agent_*` is the companion, `external_*` every outside agent. */

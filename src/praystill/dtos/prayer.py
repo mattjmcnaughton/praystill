@@ -132,11 +132,12 @@ class PrayerOut(BaseModel):
 
 
 class PrayerStreak(BaseModel):
-    """The days prayed this past week, and weeks in a row with 4 or more."""
+    """The days prayed this past week, and the current and longest runs of days."""
 
     today: date
     days: list[date]  # of the 7 days ending today, those with a prayer
-    weeks: int
+    in_a_row: int
+    longest: int
 
 
 AgentMode = Literal["read_only", "apply_directly"]

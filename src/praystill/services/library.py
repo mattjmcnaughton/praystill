@@ -263,8 +263,10 @@ async def prayer_streak(
     prayed = await prayers.days(session, user, zone)
     today = prayers.today(zone)
     week = [today - timedelta(i) for i in range(6, -1, -1)]
+    in_a_row, longest = prayers.days_in_a_row(prayed, today)
     return PrayerStreak(
         today=today,
         days=[day for day in week if day in prayed],
-        weeks=prayers.weeks_in_a_row(prayed, today),
+        in_a_row=in_a_row,
+        longest=longest,
     )

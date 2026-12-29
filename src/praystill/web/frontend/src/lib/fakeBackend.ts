@@ -23,7 +23,7 @@ export function fakeBackend({
   keyHint = "4c2e" as string | null,
   conversations = [] as Conversation[],
   prayers = [] as Prayer[],
-  streak = { today: "2026-12-29", days: [] as string[], weeks: 0 } as Streak,
+  streak = { today: "2026-12-29", days: [] as string[], in_a_row: 0, longest: 0 } as Streak,
 }: {
   recordMs?: number;
   replyMs?: number;

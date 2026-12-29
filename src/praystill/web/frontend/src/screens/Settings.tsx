@@ -179,35 +179,19 @@ function Panes({ week, lit }: { week: string[]; lit: Set<string> }) {
   );
 }
 
-/** Weeks in a row with prayer on 4 or more days, over the days of this past week. */
+/** The days you prayed this past week, with your run of days in a row. */
 function Rhythm({ streak }: { streak: Streak }) {
   const n = streak.days.length;
   return (
     <div className="mt-7 wide:mt-10">
-      {streak.weeks > 0 ? (
-        <>
-          <p className="flex items-baseline gap-3">
-            <span className="text-[56px] font-light leading-none tracking-[-0.02em] wide:text-[72px]">
-              {streak.weeks}
-            </span>
-            <span className="text-[19px] font-light">
-              {streak.weeks === 1 ? "week in a row" : "weeks in a row"}
-            </span>
-          </p>
-          <p className="mt-1 text-[15px] text-dim">of praying on 4 or more days</p>
-        </>
-      ) : null}
-      <div className={streak.weeks > 0 ? "mt-5" : ""}>
-        <Panes week={lastWeek(streak.today)} lit={new Set(streak.days)} />
-      </div>
+      <Panes week={lastWeek(streak.today)} lit={new Set(streak.days)} />
       <p className="mt-3 text-[17px]">
         {n === 0 ? "No prayers in the last 7 days." : `You prayed on ${n} of the last 7 days.`}
       </p>
-      {streak.weeks === 0 && (
-        <p className="mt-1 text-[15px] text-dim">
-          Weeks in a row start counting once you pray on 4 days in a week.
-        </p>
-      )}
+      <p className="mt-1 text-[15px] text-dim">
+        {streak.in_a_row} {streak.in_a_row === 1 ? "day" : "days"} in a row · longest{" "}
+        {streak.longest}
+      </p>
     </div>
   );
 }
