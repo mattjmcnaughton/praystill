@@ -78,10 +78,12 @@ CurrentUser = Annotated[User, Depends(current_user)]
 
 
 @router.get("/login")
-async def login(request: Request, session: Session) -> Response:
+async def login(
+    request: Request, session: Session, return_to: str | None = None
+) -> Response:
     provider = request.app.state.oidc_provider
     provider.configured()
-    state, binding, nonce, verifier = await auth.begin_login(session)
+    state, binding, nonce, verifier = await auth.begin_login(session, return_to)
     try:
         url = await provider.authorization_url(state, nonce, verifier)
     except Exception:
@@ -104,6 +106,7 @@ async def callback(request: Request, session: Session) -> Response:
     transaction = await auth.consume_login(session, state, binding)
     if not code or query.get("error"):
         raise HTTPException(401, "Sign-in was not completed. Start again.")
+    landing = transaction.return_to or "/"
     try:
         claims = await request.app.state.oidc_provider.identity(
             code, transaction.nonce, transaction.verifier
@@ -111,11 +114,11 @@ async def callback(request: Request, session: Session) -> Response:
     except Exception:
         raise HTTPException(401, "Sign-in could not be verified.") from None
     if not auth.admitted(claims, config):
-        response = no_store(RedirectResponse("/?refused=1", status_code=303))
+        response = no_store(RedirectResponse(landing + "?refused=1", status_code=303))
         clear_cookie(response, config, "login")
         return response
     token = await auth.admit_identity(session, claims, config)
-    response = no_store(RedirectResponse("/", status_code=303))
+    response = no_store(RedirectResponse(landing, status_code=303))
     set_cookie(response, config, "session", token, config.session_hours * 3600)
     clear_cookie(response, config, "login")
     return response

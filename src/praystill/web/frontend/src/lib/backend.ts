@@ -66,8 +66,21 @@ export type ApiKey = {
   id: number;
   name: string;
   hint: string;
+  /** Who published the app, when it connected through OAuth; null for a key. */
+  client_host: string | null;
   created_at: string;
   last_used_at: string | null;
+};
+/** An app asking to connect. Its name and hosts are its own claims. */
+export type OAuthRequest = {
+  client_name: string;
+  client_host: string;
+  redirect_host: string;
+  /** It runs on a computer, where any program could claim its name. */
+  loopback: boolean;
+  email: string;
+  mode: AgentMode;
+  reads_prayers: boolean;
 };
 export type ConversationSummary = { id: string; title: string; last_turn_at: string };
 export type ToolCall = {
@@ -111,6 +124,9 @@ export type Backend = {
   apiKeys(): Promise<ApiKey[]>;
   createApiKey(name: string): Promise<ApiKey & { key: string }>;
   revokeApiKey(id: number): Promise<unknown>;
+  oauthRequest(id: string): Promise<OAuthRequest>;
+  /** Connect the app under `name`, or refuse it with null; then follow `redirect_to`. */
+  answerOAuth(id: string, name: string | null): Promise<{ redirect_to: string }>;
   conversations(): Promise<ConversationSummary[]>;
   conversation(id: string): Promise<Conversation>;
   sendTurn: typeof sendTurn;
@@ -146,6 +162,13 @@ export const server: Backend = {
   apiKeys: () => apiFetch("/api/api-keys", { cache: "no-store" }),
   createApiKey: (name) => explained(apiWrite("/api/api-keys", { method: "POST", body: { name } })),
   revokeApiKey: (id) => explained(apiWrite(`/api/api-keys/${id}`, { method: "DELETE" })),
+  oauthRequest: (id) => explained(apiFetch(`/api/oauth/requests/${id}`, { cache: "no-store" })),
+  answerOAuth: (id, name) =>
+    explained(
+      name === null
+        ? apiWrite(`/api/oauth/requests/${id}/deny`, { method: "POST" })
+        : apiWrite(`/api/oauth/requests/${id}/approve`, { method: "POST", body: { name } }),
+    ),
   conversations: () => apiFetch("/api/conversations", { cache: "no-store" }),
   conversation: (id) => apiFetch(`/api/conversations/${id}`, { cache: "no-store" }),
   sendTurn,

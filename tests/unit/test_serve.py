@@ -46,3 +46,9 @@ def test_backend_misses_and_missing_files_stay_404(
 
 def test_only_reads_fall_back_to_the_shell(client: TestClient) -> None:
     assert client.post("/items/42").status_code != 200
+
+
+def test_no_site_can_frame_the_consent_page(client: TestClient) -> None:
+    page = client.get("/connect/00000000-0000-0000-0000-000000000001")
+    assert page.headers["content-security-policy"] == "frame-ancestors 'none'"
+    assert page.headers["x-frame-options"] == "DENY"

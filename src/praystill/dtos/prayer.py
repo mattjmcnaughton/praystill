@@ -2,9 +2,9 @@
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 Voice = Literal["female", "male"]
 Practice = Literal["lectio", "word", "examen"]
@@ -136,7 +136,7 @@ AgentMode = Literal["read_only", "apply_directly"]
 
 class AgentSettings(BaseModel):
     """What agents may do. ``agent_*`` is Praystill's companion; ``external_*``
-    is every outside agent, over MCP with an API key."""
+    is every outside agent, over MCP with an API key or a connection."""
 
     agent_mode: str
     external_agent_mode: str
@@ -161,6 +161,8 @@ class ApiKeyOut(BaseModel):
     id: int
     name: str
     hint: str
+    # Who published the app, when it connected through OAuth. None for a key.
+    client_host: str | None
     created_at: datetime
     last_used_at: datetime | None
 
@@ -168,6 +170,32 @@ class ApiKeyOut(BaseModel):
 class NewApiKey(ApiKeyOut):
     # Shown only in this reply; Praystill keeps only its digest.
     key: str
+
+
+class OAuthRequestOut(BaseModel):
+    """An app asking to connect. Its name and hosts are its own claims, to show
+    only as plain text."""
+
+    client_name: str
+    client_host: str
+    # Where the browser goes once the person answers.
+    redirect_host: str
+    # The app runs on a computer, where any program could claim its name.
+    loopback: bool
+    # The account it would reach, and what that account lets outside agents do.
+    email: str
+    mode: str
+    reads_prayers: bool
+
+
+class OAuthApproveIn(BaseModel):
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
+    ]
+
+
+class OAuthAnswered(BaseModel):
+    redirect_to: str
 
 
 class ConversationSummary(BaseModel):

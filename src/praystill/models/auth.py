@@ -70,3 +70,5 @@ class LoginTransaction(Base):
     nonce: Mapped[str] = mapped_column(String(128))
     verifier: Mapped[str] = mapped_column(String(128))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The consent page to come back to, /connect/{uuid}; otherwise the app.
+    return_to: Mapped[str | None] = mapped_column(String(64))

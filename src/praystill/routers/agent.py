@@ -63,6 +63,7 @@ def _key_out(row: ApiKey) -> ApiKeyOut:
         id=row.id,
         name=row.name,
         hint=row.hint,
+        client_host=row.client_host,
         created_at=row.created_at,
         last_used_at=row.last_used_at,
     )

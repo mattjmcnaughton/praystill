@@ -3,7 +3,16 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -71,9 +80,22 @@ class Turn(Base):
 
 
 class ApiKey(Base):
-    """A key an outside agent sends to /mcp. Only its SHA-256 digest is kept."""
+    """A key an outside agent sends to /mcp. Only its SHA-256 digest is kept.
+
+    A row with a ``client_id`` is a connection an app made through OAuth
+    (services/oauth): ``key_digest`` is its current access token's, good until
+    ``expires_at``, and refreshing rotates both of its tokens on the same row.
+    """
 
     __tablename__ = "api_key"
+    __table_args__ = (
+        CheckConstraint(
+            "num_nonnulls(client_id, client_host, expires_at, refresh_digest,"
+            " refresh_expires_at) IN (0, 5)"
+            " AND (client_id IS NOT NULL OR previous_refresh_digest IS NULL)",
+            name="api_key_connection",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
@@ -87,3 +109,11 @@ class ApiKey(Base):
     )
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The app that connected: its metadata document's URL, and that URL's host.
+    client_id: Mapped[str | None] = mapped_column(Text)
+    client_host: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    refresh_digest: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # The refresh token the last refresh replaced: seeing it again means a leak.
+    previous_refresh_digest: Mapped[str | None] = mapped_column(String(64), unique=True)
+    refresh_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

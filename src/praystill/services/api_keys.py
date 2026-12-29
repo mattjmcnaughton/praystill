@@ -1,17 +1,23 @@
-"""API keys for outside agents. A key is shown once; only its digest is kept."""
+"""What outside agents authenticate with: API keys, and connections made
+through OAuth (services/oauth), which are rows of the same table.
+
+A key is shown once; only its digest is kept.
+"""
 
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from praystill.config import Settings
 from praystill.models import ApiKey, User
 
 PREFIX = "psk_"
+# A connection's access token.
+CONNECTION_PREFIX = "pso_"
 MAX_KEYS = 10
 # last_used_at is written at most this often, so each MCP call is not a write.
 TOUCH_EVERY = timedelta(minutes=5)
@@ -23,7 +29,11 @@ def digest(key: str) -> str:
 
 async def create(session: AsyncSession, user: User, name: str) -> tuple[ApiKey, str]:
     live = await session.scalars(
-        select(ApiKey.id).where(ApiKey.user_id == user.id, ApiKey.revoked_at.is_(None))
+        select(ApiKey.id).where(
+            ApiKey.user_id == user.id,
+            ApiKey.revoked_at.is_(None),
+            ApiKey.client_id.is_(None),
+        )
     )
     if len(live.all()) >= MAX_KEYS:
         raise HTTPException(409, f"Revoke a key first: at most {MAX_KEYS} at a time.")
@@ -41,7 +51,15 @@ async def listed(session: AsyncSession, user: User) -> list[ApiKey]:
         (
             await session.scalars(
                 select(ApiKey)
-                .where(ApiKey.user_id == user.id, ApiKey.revoked_at.is_(None))
+                .where(
+                    ApiKey.user_id == user.id,
+                    ApiKey.revoked_at.is_(None),
+                    # A connection unused for 90 days can no longer refresh.
+                    or_(
+                        ApiKey.refresh_expires_at.is_(None),
+                        ApiKey.refresh_expires_at > func.now(),
+                    ),
+                )
                 .order_by(ApiKey.created_at.desc())
             )
         ).all()
@@ -66,13 +84,17 @@ async def authenticate(
 ) -> tuple[ApiKey, User] | None:
     """The key and its person, if the key is live and their email is still
     on the allowlist."""
-    if not key.startswith(PREFIX) or len(key) > 100:
+    if not key.startswith((PREFIX, CONNECTION_PREFIX)) or len(key) > 100:
         return None
     found = (
         await session.execute(
             select(ApiKey, User)
             .join(User, User.id == ApiKey.user_id)
-            .where(ApiKey.key_digest == digest(key), ApiKey.revoked_at.is_(None))
+            .where(
+                ApiKey.key_digest == digest(key),
+                ApiKey.revoked_at.is_(None),
+                or_(ApiKey.expires_at.is_(None), ApiKey.expires_at > func.now()),
+            )
         )
     ).first()
     if found is None or not config.email_allowed(found[1].email):

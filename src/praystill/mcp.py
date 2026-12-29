@@ -5,10 +5,11 @@ responses, `Cache-Control: no-store`, and no CORS. It only adapts the catalog
 (`services/tools`), so every tool the companion has is an MCP tool too, under
 the same rules:
 
-- **API keys.** Each request's Bearer key is checked again, with its person
-  and the sign-in allowlist. A browser sending `Origin` is refused, so no web
-  page can drive it. OAuth, which hosted apps such as claude.ai need, is not
-  built yet.
+- **Keys and connections.** Each request's Bearer token, an API key or the
+  access token of an app connected through OAuth (`services/oauth`), is checked
+  again, with its person and the sign-in allowlist. A 401 names the metadata an
+  app starts OAuth from. A browser sending `Origin` is refused, so no web page
+  can drive it.
 - **Outside agents' own mode and privacy choice** apply (`audience
   "external"`): Read only refuses every write, and prayers stay private until
   the person allows outside agents to read them.
@@ -31,7 +32,7 @@ PATH = "/mcp"
 INSTRUCTIONS = """\
 Praystill is the person's app for lectio divina, contemplative prayer with \
 one word, and the daily examen. These tools read and change it for the person \
-whose API key you hold: the Berean Standard Bible, passages ready to pray, and \
+who connected you: the Berean Standard Bible, passages ready to pray, and \
 their saved prayers.
 
 - Quote scripture from these tools (BSB) with its reference.
@@ -97,7 +98,7 @@ def create_mcp_app(settings_factory, openrouter_factory) -> Any:
         async def run(self, arguments: dict[str, Any]) -> ToolResult:
             token = get_access_token()
             if token is None:
-                raise ToolError("invalid_key: Send a Praystill API key.")
+                raise ToolError("invalid_key: Connect to Praystill again.")
             ctx = ToolContext(
                 int(token.claims["user_id"]),
                 "external",
@@ -220,8 +221,8 @@ class MountMCP:
     """ASGI middleware sending exactly /mcp to the MCP app, before any route:
     away from the SPA fallback, refusing browsers, every response no-store."""
 
-    def __init__(self, app: ASGIApp, mcp: LazyMCP) -> None:
-        self.app, self.mcp = app, mcp
+    def __init__(self, app: ASGIApp, mcp: LazyMCP, settings_factory) -> None:
+        self.app, self.mcp, self.settings_factory = app, mcp, settings_factory
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] not in (PATH, PATH + "/"):
@@ -244,7 +245,14 @@ class MountMCP:
                 ]
                 kept.append((b"cache-control", b"no-store"))
                 if message["status"] == 401:
-                    kept.append((b"www-authenticate", b'Bearer realm="praystill"'))
+                    origin = self.settings_factory().browser_origin.rstrip("/")
+                    challenge = (
+                        f'Bearer realm="praystill", resource_metadata="{origin}'
+                        '/.well-known/oauth-protected-resource/mcp", scope="mcp"'
+                    )
+                    if b"authorization" in headers:
+                        challenge += ', error="invalid_token"'
+                    kept.append((b"www-authenticate", challenge.encode()))
                 message["headers"] = kept
             await send(message)
 

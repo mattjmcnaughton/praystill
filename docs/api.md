@@ -58,6 +58,24 @@ in `services/tools.py`).
 ## MCP
 
 `POST /mcp` is a stateless Streamable HTTP MCP server for outside agents, with a
-Praystill API key as the Bearer token. It offers the same tools as the companion
-(`services/tools.py`), under the outside agents' own mode and privacy choice.
-Browsers (any `Origin`) are refused. OAuth for hosted apps is not built yet.
+Praystill API key or an OAuth access token as the Bearer token. It offers the same
+tools as the companion (`services/tools.py`), under the outside agents' own mode and
+privacy choice. Browsers (any `Origin`) are refused.
+
+## OAuth
+
+How an app such as Claude connects to `/mcp`. Public clients with PKCE S256, one scope
+(`mcp`), identified by a Client ID Metadata Document.
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET | `/.well-known/oauth-protected-resource`, also with `/mcp` | The MCP server and its authorization server; `/mcp`'s 401 names it |
+| GET | `/.well-known/oauth-authorization-server` | The endpoints below and what they support |
+| GET | `/oauth/authorize` | Checks the app, then redirects to the consent page `/connect/{id}`, or to `/connect/error?code=` |
+| POST | `/oauth/token` | Redeems a code or refresh token, form-encoded |
+| GET | `/api/oauth/requests/{id}` | Who is asking, for the consent page. Only the signed-in browser that started it: 403 elsewhere, 409 once answered, 410 after 10 minutes |
+| POST | `/api/oauth/requests/{id}/approve` | `{"name"}`: connects the app. At most 10 an hour |
+| POST | `/api/oauth/requests/{id}/deny` | Refuses it |
+
+Both answers return `redirect_to`, where the browser goes next. Connections list in
+`/api/api-keys` with a `client_host`, and are disconnected by the same DELETE as a key.

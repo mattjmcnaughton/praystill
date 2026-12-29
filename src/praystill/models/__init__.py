@@ -13,6 +13,7 @@ class Base(DeclarativeBase):
 
 from praystill.models.agent import ApiKey, Conversation, Turn  # noqa: E402
 from praystill.models.auth import BrowserSession, LoginTransaction, User  # noqa: E402
+from praystill.models.oauth import OAuthRequest  # noqa: E402
 from praystill.models.prayer import (  # noqa: E402
     BibleBook,
     BibleVerse,
@@ -30,6 +31,7 @@ __all__ = [
     "BibleVerse",
     "BrowserSession",
     "LoginTransaction",
+    "OAuthRequest",
     "Passage",
     "PrayerSession",
     "Recording",

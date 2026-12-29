@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Screen } from "../Wall";
-import type { AgentMode, AgentSettings, Backend } from "../lib/backend";
+import type { AgentMode, AgentSettings, ApiKey, Backend } from "../lib/backend";
 import { Bar, BarButton, Choice, Heading, Note, Top } from "../ui";
 
 const modes: [AgentMode, string][] = [
@@ -29,7 +29,7 @@ const MODE_LINE: Record<Which, Record<AgentMode, string>> = {
 
 /**
  * What the companion and outside agents may do, whether they may read your
- * prayers, and the keys outside agents connect with. No agent can change these.
+ * prayers, and the apps and keys outside agents connect with. No agent can change these.
  */
 export function AgentsScreen({ backend, onBack }: { backend: Backend; onBack?: () => void }) {
   const queryClient = useQueryClient();
@@ -112,7 +112,7 @@ const modelName = (model: string) =>
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
 
-/** The keys outside agents connect with, over MCP. A new key is shown once. */
+/** The apps connected through OAuth, and the keys other agents use. A new key is shown once. */
 function ApiKeys({ backend }: { backend: Backend }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -125,28 +125,39 @@ function ApiKeys({ backend }: { backend: Backend }) {
   });
   const revoke = useMutation({ mutationFn: backend.revokeApiKey, onSettled: refresh });
   const [copied, setCopied] = useState(false);
+  const apps = keys.data?.filter((k) => k.client_host) ?? [];
+  const url = <span className="[overflow-wrap:anywhere]">{location.origin}/mcp</span>;
+
+  const listed = (k: ApiKey, from: string, end: string) => (
+    <div
+      key={k.id}
+      className="flex min-h-[46px] items-center justify-between gap-3 border-t border-rule"
+    >
+      <span className="min-w-0 truncate text-[17px]">
+        {k.name} <span className="text-[15px] text-dim">{from}</span>
+      </span>
+      <button
+        type="button"
+        className="min-h-[44px] shrink-0 text-[16px] underline underline-offset-4 disabled:text-dim"
+        disabled={revoke.isPending && revoke.variables === k.id}
+        onClick={() => revoke.mutate(k.id)}
+      >
+        {end}
+      </button>
+    </div>
+  );
 
   return (
-    <section aria-label="API keys" className="mt-6">
-      <p className="mb-1 text-[15px] text-dim">Keys for outside agents</p>
-      {keys.data?.map((k) => (
-        <div
-          key={k.id}
-          className="flex min-h-[46px] items-center justify-between gap-3 border-t border-rule"
-        >
-          <span className="min-w-0 truncate text-[17px]">
-            {k.name} <span className="text-[15px] text-dim">ends in {k.hint}</span>
-          </span>
-          <button
-            type="button"
-            className="min-h-[44px] shrink-0 text-[16px] underline underline-offset-4 disabled:text-dim"
-            disabled={revoke.isPending && revoke.variables === k.id}
-            onClick={() => revoke.mutate(k.id)}
-          >
-            Revoke
-          </button>
-        </div>
-      ))}
+    <section aria-label="Connected apps and keys" className="mt-6">
+      <p className="mb-1 text-[15px] text-dim">Connected apps</p>
+      {apps.map((k) => listed(k, `from ${k.client_host}`, "Disconnect"))}
+      <div className="border-t border-rule">
+        <Note>To connect Claude, add {url} as a custom connector in its settings.</Note>
+      </div>
+      <p className="mb-1 mt-6 text-[15px] text-dim">Keys for other agents</p>
+      {keys.data
+        ?.filter((k) => !k.client_host)
+        .map((k) => listed(k, `ends in ${k.hint}`, "Revoke"))}
       {create.data && (
         <div className="border-t border-rule py-3">
           <p className="text-[15px] text-dim">
@@ -189,12 +200,11 @@ function ApiKeys({ backend }: { backend: Backend }) {
         </button>
       </form>
       <Note>
-        Connect an agent to <span className="break-all">{location.origin}/mcp</span> with the key as
-        its Bearer token.
+        For an agent that takes a key, such as a script: {url}, with the key as its Bearer token.
       </Note>
-      {keys.isError && <Note alert>Your keys could not be loaded.</Note>}
+      {keys.isError && <Note alert>Your apps and keys could not be loaded.</Note>}
       {create.isError && <Note alert>The key was not created. Try again.</Note>}
-      {revoke.isError && <Note alert>The key was not revoked. Try again.</Note>}
+      {revoke.isError && <Note alert>That still has access. Try again.</Note>}
     </section>
   );
 }

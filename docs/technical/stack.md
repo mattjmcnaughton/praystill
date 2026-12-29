@@ -61,4 +61,12 @@ Built the way Koach is (its ADRs 0003, 0004, 0008, 0017 and 0020), at Praystill'
   outside agents. No Ask first: nothing in Praystill needs a pending offer yet.
 - **Prayers are private from agents by default.** What an agent reads reaches its
   model provider, so the person turns it on, separately for each kind of agent.
-- **MCP takes API keys only.** OAuth, which hosted apps such as claude.ai need, waits.
+- **Apps connect to MCP through OAuth; scripts use API keys.** Praystill is its own
+  authorization server for `/mcp` (`services/oauth.py`), as Koach is (its ADR 0011).
+  Auth0 still only signs people in. A connection is an `api_key` row, so the outside
+  agents' mode, the privacy choice, the allowlist and revoking apply to it as to a key.
+- **Apps identify by Client ID Metadata Document.** Claude publishes one. There is no
+  dynamic registration, so an app that needs it cannot connect yet. Praystill fetches a
+  URL anyone can choose, so `services/oauth_metadata.py` reaches public addresses only.
+- **Tokens are short and rotate.** Access tokens last an hour, refresh tokens 90 days
+  from their last use, and replaying a used code or refresh token ends the connection.

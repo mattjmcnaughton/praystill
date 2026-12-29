@@ -13,7 +13,7 @@ FRONTEND_DIST = Path(__file__).parent / "frontend" / "dist"
 # Path prefixes the backend owns. A miss under one of these stays a JSON 404 and
 # never falls back to the SPA shell as 200 + HTML.
 BACKEND_PREFIXES = frozenset(
-    {".well-known", "api", "docs", "healthz", "openapi.json", "readyz"}
+    {".well-known", "api", "docs", "healthz", "oauth", "openapi.json", "readyz"}
 )
 
 
@@ -26,7 +26,13 @@ class SPAStaticFiles(StaticFiles):
         except HTTPException as exc:
             if exc.status_code != 404 or not _is_spa_navigation(path, scope):
                 raise
-            return await super().get_response("index.html", scope)
+            response = await super().get_response("index.html", scope)
+            if path.split("/", 1)[0] == "connect":
+                # The consent page: no other site may frame it to steal a click.
+                response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+                response.headers["X-Frame-Options"] = "DENY"
+                response.headers["Referrer-Policy"] = "no-referrer"
+            return response
 
 
 def _is_spa_navigation(path: str, scope: Scope) -> bool:

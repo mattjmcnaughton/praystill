@@ -5,6 +5,7 @@ Cookies hold random tokens; the database holds only their SHA-256 digests.
 
 import hashlib
 import hmac
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -15,6 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from praystill.config import Settings
 from praystill.models import BrowserSession, LoginTransaction, User
+
+# The only pages sign-in may return to: a consent page. Anything else would let
+# a link send a freshly signed-in person elsewhere.
+RETURN_TO = re.compile(r"/connect/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 def digest(value: str) -> str:
@@ -34,7 +39,9 @@ def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
-async def begin_login(session: AsyncSession) -> tuple[str, str, str, str]:
+async def begin_login(
+    session: AsyncSession, return_to: str | None = None
+) -> tuple[str, str, str, str]:
     """Record a pending redirect; return its state, cookie binding, nonce, verifier."""
     state, binding, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(4))
     async with session.begin():
@@ -50,6 +57,9 @@ async def begin_login(session: AsyncSession) -> tuple[str, str, str, str]:
                 nonce=nonce,
                 verifier=verifier,
                 expires_at=datetime.now(UTC) + timedelta(minutes=10),
+                return_to=return_to
+                if return_to and RETURN_TO.fullmatch(return_to)
+                else None,
             )
         )
     return state, binding, nonce, verifier

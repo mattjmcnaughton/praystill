@@ -154,12 +154,24 @@ export function fakeBackend({
         id: keys.length + 1,
         name,
         hint: key.slice(-4),
+        client_host: null,
         created_at: new Date().toISOString(),
         last_used_at: null,
       };
       keys.push(row);
       return later({ ...row, key });
     },
+    oauthRequest: () =>
+      later({
+        client_name: "Claude",
+        client_host: "claude.example.test",
+        redirect_host: "claude.example.test",
+        loopback: false,
+        email: "friend@example.test",
+        mode: agent.external_agent_mode,
+        reads_prayers: agent.external_reads_prayers,
+      }),
+    answerOAuth: () => later({ redirect_to: "#answered" }),
     revokeApiKey: async (id) => {
       keys.splice(
         keys.findIndex((k) => k.id === id),
