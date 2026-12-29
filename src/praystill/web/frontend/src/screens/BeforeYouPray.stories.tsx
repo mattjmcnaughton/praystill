@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { passages } from "../content";
 import { fakeBackend } from "../lib/fakeBackend";
-import type { Settings } from "../session/timeline";
+import type { Pace, Settings } from "../session/timeline";
 import {
   ChoosePassage,
   PickVerses,
   type RecordStatus,
+  SetUpExamen,
   SetUpLectio,
   SetUpWord,
   words,
@@ -35,6 +36,12 @@ function Word() {
   return <SetUpWord word={word} onWord={setWord} settings={settings} onChange={setSettings} />;
 }
 
+function BeforeExamen({ first }: { first: Pace }) {
+  const [settings, setSettings] = useState(usual);
+  const [pace, setPace] = useState(first);
+  return <SetUpExamen pace={pace} onPace={setPace} settings={settings} onChange={setSettings} />;
+}
+
 export const ChooseAPassage: Story = { render: () => <ChoosePassage backend={fakeBackend()} /> };
 /** Any verses of the Bible, up to twelve. */
 export const ChooseVerses: Story = { render: () => <PickVerses backend={fakeBackend()} /> };
@@ -48,3 +55,5 @@ export const LectioRecordingFailed: Story = {
   render: () => <Lectio status="new" i={3} error="Your OpenRouter account is out of credit." />,
 };
 export const ContemplativePrayer: Story = { render: () => <Word /> };
+export const ExamenHandsFree: Story = { render: () => <BeforeExamen first="guided" /> };
+export const ExamenAtOwnPace: Story = { render: () => <BeforeExamen first="own" /> };

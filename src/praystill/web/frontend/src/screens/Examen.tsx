@@ -1,6 +1,8 @@
 import { Screen } from "../Wall";
 import { clock, examenSteps, guide } from "../content";
+import type { Pace } from "../session/timeline";
 import { Bar, BarButton, Button, Heading, type SaveState, Saved, Top } from "../ui";
+import { Running } from "./Praying";
 
 export type ExamenStep = (typeof examenSteps)[number]["id"];
 
@@ -9,6 +11,9 @@ const list = (items: string[]) => new Intl.ListFormat("en-US").format(items);
 
 export function Examen({
   step,
+  pace = "own",
+  part,
+  paused,
   hour = 16.5,
   marks = [],
   chosen = null,
@@ -17,8 +22,14 @@ export function Examen({
   onPick,
   onBack,
   onNext,
+  onPause,
+  onEnd,
 }: {
   step: ExamenStep;
+  pace?: Pace;
+  /** In a guided walk through the day, the part of it the guide has reached. */
+  part?: "morning" | "midday" | "evening";
+  paused?: boolean;
   /** The hour the light is showing. */
   hour?: number;
   marks?: number[];
@@ -28,7 +39,10 @@ export function Examen({
   onPick?: (h: number) => void;
   onBack?: () => void;
   onNext?: () => void;
+  onPause?: (on: boolean) => void;
+  onEnd?: () => void;
 }) {
+  const own = pace === "own";
   const i = examenSteps.findIndex((s) => s.id === step);
   const light = { still: 18.7, thanks: 18.7, walk: hour, talk: chosen ?? hour, ahead: 7 }[step];
   return (
@@ -36,8 +50,13 @@ export function Examen({
       <Top left="Examen" right={`${i + 1} of 5`} />
       <Heading>{examenSteps[i].title}</Heading>
       <p className="mt-3 max-w-[280px] text-[19px] leading-[1.4]">{guide[`examen-${step}`].text}</p>
+      {part && (
+        <p className="mt-8 text-balance text-[27px] font-light leading-[1.28]" aria-live="polite">
+          {guide[part].text}
+        </p>
+      )}
       <div className="flex-1" />
-      {step === "walk" && (
+      {own && step === "walk" && (
         <div className="mb-3">
           <div className="flex justify-between text-[17px]">
             <span>Move the light back</span>
@@ -68,7 +87,7 @@ export function Examen({
           </Button>
         </div>
       )}
-      {step === "talk" && marks.length > 0 && (
+      {own && step === "talk" && marks.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-x-6">
           {marks.map((m) => (
             <button
@@ -83,10 +102,14 @@ export function Examen({
           ))}
         </div>
       )}
-      <Bar>
-        <BarButton onClick={onBack}>Back</BarButton>
-        <BarButton onClick={onNext}>{i < 4 ? "Next" : "Amen"}</BarButton>
-      </Bar>
+      {own ? (
+        <Bar>
+          <BarButton onClick={onBack}>Back</BarButton>
+          <BarButton onClick={onNext}>{i < 4 ? "Next" : "Amen"}</BarButton>
+        </Bar>
+      ) : (
+        <Running paused={paused} onPause={onPause} onEnd={onEnd} />
+      )}
     </Screen>
   );
 }
@@ -94,11 +117,18 @@ export function Examen({
 export function GoodNight({
   marks = [],
   saved,
+  now,
   onDone,
-}: { marks?: number[]; saved?: SaveState; onDone?: () => void }) {
+}: {
+  marks?: number[];
+  saved?: SaveState;
+  /** The real date. Stories leave it out and show a fixed one. */
+  now?: Date;
+  onDone?: () => void;
+}) {
   return (
     <Screen light={{ hour: 21.3 }}>
-      <Top left="Monday night" />
+      <Top left={`${now?.toLocaleDateString("en-US", { weekday: "long" }) ?? "Monday"} night`} />
       <Heading>Good night</Heading>
       <p className="mt-3 max-w-[280px] text-[19px] leading-[1.4]">
         {marks.length ? `You marked ${list(marks.map(clock))}.` : "You kept the day in silence."}

@@ -57,3 +57,38 @@ test("a lectio of a recorded passage plays from the opening screen", async ({ pa
   // The whole prayer is stitched into one audio file and played, not run on timers.
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible({ timeout: 30_000 });
 });
+
+test("an examen at your own pace waits at each step, then is saved", async ({ page }) => {
+  test.setTimeout(90_000);
+  let prayer: Record<string, unknown> | undefined;
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/prayers" && route.request().method() === "POST")
+      prayer = route.request().postDataJSON();
+    const me = { email: "friend@example.test", voice: "female", keys_enabled: true };
+    const json = {
+      "/api/auth/session": { email: me.email, csrf_token: "t" },
+      "/api/me": { ...me, model_key_hint: null, kept: null, last_passage: null },
+      "/api/prayers": {},
+    }[path];
+    return json ? route.fulfill({ json }) : route.fulfill({ status: 404, json: {} });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Examen/ }).click();
+  await page.getByRole("button", { name: "at my own pace" }).click();
+  await page.getByRole("button", { name: "Begin" }).click();
+
+  const step = (name: string) => page.getByRole("heading", { name });
+  await expect(step("Be still")).toBeVisible({ timeout: 30_000 });
+  // The bell, the line and the pause after it are about 15 seconds. It must not move on.
+  await page.waitForTimeout(20_000);
+  await expect(step("Be still")).toBeVisible();
+  for (const name of ["Give thanks", "Walk back through the day", "Talk to God"]) {
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(step(name)).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Amen" }).click();
+  await expect(step("Good night")).toBeVisible({ timeout: 20_000 });
+  expect(prayer).toMatchObject({ practice: "examen", completed: true });
+});

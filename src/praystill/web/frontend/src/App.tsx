@@ -6,8 +6,10 @@ import { estimated, playable } from "./lib/backend";
 import {
   ChoosePassage,
   PickVerses,
+  SetUpExamen,
   SetUpLectio,
   SetUpWord,
+  examenLengths,
   fitted,
   words,
 } from "./screens/BeforeYouPray";
@@ -16,7 +18,15 @@ import { Opening } from "./screens/Opening";
 import { Kept, Lectio, OneWord } from "./screens/Praying";
 import { History, SettingsScreen } from "./screens/Settings";
 import { touch } from "./session/sound";
-import { type Settings, examen, layOut, lectio, oneWord } from "./session/timeline";
+import {
+  type Pace,
+  type Settings,
+  examen,
+  examenAtOwnPace,
+  layOut,
+  lectio,
+  oneWord,
+} from "./session/timeline";
 import { usePlayer } from "./session/usePlayer";
 
 type Place =
@@ -57,7 +67,7 @@ export function App({
   const [kept, setKept] = useState<number | null>(null);
   const [word, setWord] = useState(words[1]);
   const [hour, setHour] = useState(16.5);
-  const [held, setHeld] = useState(false); // you are moving the light, so the guide waits
+  const [pace, setPace] = useState<Pace>("guided");
   const [marks, setMarks] = useState<number[]>([]);
   const [chosen, setChosen] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
@@ -113,7 +123,11 @@ export function App({
       practice: s.practice,
       ...lectioParts,
       ...(s.practice === "word" ? { word } : {}),
-      minutes: s.settings.minutes,
+      // At your own pace there is no chosen length, so keep how long it took.
+      minutes:
+        s.practice === "examen" && pace === "own"
+          ? Math.min(120, Math.max(1, Math.round((ended.getTime() - s.at.getTime()) / 60_000)))
+          : s.settings.minutes,
       bell: s.settings.bell,
       every: s.settings.every,
       started_at: s.at.toISOString(),
@@ -168,17 +182,25 @@ export function App({
     touch.phrase(ready.clip, p.at, p.dur);
   }, [inPrayer, echo, kept, ready]);
 
-  // In the examen the light goes to each part of the day as the guide names it.
-  const part = place === "examen" && now ? PARTS_OF_DAY[now.cue.step] : undefined;
+  // At your own pace, the guide says its line and then waits for you.
+  const waiting = place === "examen" && pace === "own" && now?.cue.kind === "silence";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pause once on reaching the wait.
   useEffect(() => {
-    if (part === undefined || held) return;
+    if (waiting) player.pause(true);
+  }, [waiting]);
+
+  // In a guided examen the light goes to each part of the day as the guide names it.
+  const part =
+    place === "examen" && pace === "guided" && now ? PARTS_OF_DAY[now.cue.step] : undefined;
+  useEffect(() => {
+    if (part === undefined) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setHour(part);
     const t = setInterval(
       () => setHour((h) => (Math.abs(part - h) < 0.05 ? part : h + (part - h) * 0.12)),
       40,
     );
     return () => clearInterval(t);
-  }, [part, held]);
+  }, [part]);
 
   const controls = {
     paused: player.paused,
@@ -304,32 +326,54 @@ export function App({
       />
     );
 
-  if (place === "examen") {
-    const at = now?.cue.step ?? "still";
+  if (place === "examen" && !now)
+    return (
+      <SetUpExamen
+        pace={pace}
+        settings={settings}
+        voice={voice}
+        starting={starting}
+        error={startError}
+        onPace={setPace}
+        onChange={change}
+        onBack={() => go("opening")}
+        onBegin={() => {
+          touch.wake();
+          setMarks([]);
+          setChosen(null);
+          setHour(16.5);
+          const s = fitted(examen(voice), settings, examenLengths);
+          const plan =
+            pace === "own"
+              ? layOut(examenAtOwnPace(voice), s)
+              : layOut(examen(voice), s, shortSilences);
+          begin("examen", plan, s);
+        }}
+      />
+    );
+
+  if (place === "examen" && now) {
+    const at = now.cue.step;
     const step = (at in PARTS_OF_DAY ? "walk" : at === "night" ? "ahead" : at) as ExamenStep;
     const i = examenSteps.findIndex((s) => s.id === step);
     const jump = (to: string) => {
       const cue = player.timeline?.cues.find((c) => c.step === to);
       if (cue) player.seek(cue.start);
-      setHeld(false);
-    };
-    const hold = () => {
-      if (!held) player.pause(true);
-      setHeld(true);
     };
     const quarter = Math.round(hour * 4) / 4;
     return (
       <Examen
         step={step}
+        pace={pace}
+        part={at === "morning" || at === "midday" || at === "evening" ? at : undefined}
+        paused={controls.paused}
+        onPause={controls.onPause}
+        onEnd={controls.onEnd}
         hour={quarter}
         marks={marks}
         chosen={chosen}
-        onHour={(h) => {
-          hold();
-          setHour(h);
-        }}
+        onHour={setHour}
         onMark={() => {
-          hold();
           setHour(quarter);
           setMarks((m) =>
             m.includes(quarter)
@@ -337,10 +381,7 @@ export function App({
               : [...m, quarter].sort((a, b) => a - b),
           );
         }}
-        onPick={(h) => {
-          hold();
-          setChosen(h);
-        }}
+        onPick={setChosen}
         onBack={() => {
           if (i) return jump(examenSteps[i - 1].id);
           finish(false);
@@ -348,6 +389,8 @@ export function App({
         }}
         onNext={() => {
           if (i < 4) return jump(examenSteps[i + 1].id);
+          // The guide's own Amen, then the bell. Pressing again skips them.
+          if (at !== "night") return jump("night");
           finish(true);
           go("night");
         }}
@@ -360,6 +403,7 @@ export function App({
       <GoodNight
         marks={marks}
         saved={saved}
+        now={live ? new Date() : undefined}
         onDone={() => {
           setTime("evening");
           go("opening");
@@ -380,14 +424,7 @@ export function App({
       onHistory={() => go("history")}
       onChoose={(p) => {
         if (p === "lectio") return go("choose");
-        if (p === "word") return go("word");
-        setMarks([]);
-        setChosen(null);
-        setHeld(false);
-        setHour(16.5);
-        setPlace("examen");
-        touch.wake();
-        begin("examen", layOut(examen(voice), settings, shortSilences), settings);
+        go(p);
       }}
     />
   );

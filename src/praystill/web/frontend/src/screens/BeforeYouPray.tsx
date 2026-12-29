@@ -6,7 +6,9 @@ import type { Backend, ServerPassage } from "../lib/backend";
 import {
   type BellName,
   type Cue,
+  type Pace,
   type Settings,
+  examen,
   layOut,
   lectio,
   oneWord,
@@ -208,16 +210,18 @@ function Settle({
         value={settings.bell}
         onChange={(bell) => set({ bell })}
       />
-      <Choice
-        label="In silence"
-        options={[
-          [0, "no bell"],
-          [2, "every 2"],
-          [5, "every 5"],
-        ]}
-        value={settings.every}
-        onChange={(every) => set({ every })}
-      />
+      {cues.some((c) => c.kind === "silence" && c.bells) && (
+        <Choice
+          label="In silence"
+          options={[
+            [0, "no bell"],
+            [2, "every 2"],
+            [5, "every 5"],
+          ]}
+          value={settings.every}
+          onChange={(every) => set({ every })}
+        />
+      )}
     </>
   );
 }
@@ -339,6 +343,77 @@ export function SetUpWord({
         onChange={onChange}
       />
       <Choice label="Word" options={words.map((w) => [w, w])} value={word} onChange={onWord} />
+      {error && <Note alert>{error}</Note>}
+      <div className="mt-3">
+        <Button onClick={onBegin} disabled={starting}>
+          {starting ? "Preparing the prayer…" : "Begin"}
+        </Button>
+      </div>
+      <Bar>
+        <BarButton onClick={onBack}>Back</BarButton>
+      </Bar>
+    </Screen>
+  );
+}
+
+export const examenLengths = [5, 10, 15];
+
+export function SetUpExamen({
+  pace,
+  settings,
+  voice = "female",
+  starting = false,
+  error,
+  onPace,
+  onChange,
+  onBegin,
+  onBack,
+}: {
+  pace: Pace;
+  settings: Settings;
+  voice?: Voice;
+  starting?: boolean;
+  error?: string | null;
+  onPace?: (p: Pace) => void;
+  onChange?: (s: Settings) => void;
+  onBegin?: () => void;
+  onBack?: () => void;
+}) {
+  return (
+    <Screen light={{ hour: 18.2 }}>
+      <Top left="Examen" />
+      <Heading>Look back on the day with God</Heading>
+      <p className="mt-3 max-w-[290px] text-[17px] leading-snug">
+        {pace === "guided"
+          ? "The guide reads each of the five steps and moves on by itself. Close your eyes and listen."
+          : "The guide reads each of the five steps, then waits. Move the light through your day and go on when you are ready."}
+      </p>
+      <div className="flex-1" />
+      {pace === "guided" && (
+        <Settle
+          cues={examen(voice)}
+          settings={settings}
+          lengths={examenLengths}
+          onChange={onChange}
+        />
+      )}
+      {pace === "own" && (
+        <Choice
+          label="Bell"
+          options={bells}
+          value={settings.bell}
+          onChange={(bell) => onChange?.({ ...settings, bell })}
+        />
+      )}
+      <Choice
+        label="Pace"
+        options={[
+          ["guided", "hands-free"],
+          ["own", "at my own pace"],
+        ]}
+        value={pace}
+        onChange={onPace}
+      />
       {error && <Note alert>{error}</Note>}
       <div className="mt-3">
         <Button onClick={onBegin} disabled={starting}>

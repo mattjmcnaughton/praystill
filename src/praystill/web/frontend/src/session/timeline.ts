@@ -1,6 +1,8 @@
 import { type Line, type Passage, type Voice, guides } from "../content";
 
 export type BellName = "Bowl" | "Chapel" | "Handbell";
+/** `guided` runs to the end by itself; `own` waits after each step for the person. */
+export type Pace = "guided" | "own";
 export type Settings = { minutes: number; bell: BellName; every: number };
 
 /** One thing that happens in a prayer. `step` is the part of the prayer it belongs to. */
@@ -86,6 +88,26 @@ export const examen = (voice: Voice = "male", guide = guides[voice]): Cue[] => [
   bell("night"),
 ];
 
+/** The examen at the person's own pace: one line a step, then the player waits in the pause. */
+export const examenAtOwnPace = (voice: Voice = "male", guide = guides[voice]): Cue[] => {
+  const wait = (step: string): Cue => ({ step, kind: "silence", secs: 4, short: 4 });
+  return [
+    bell("still"),
+    say("still", guide["examen-still"]),
+    wait("still"),
+    say("thanks", guide["examen-thanks"]),
+    wait("thanks"),
+    say("walk", guide["examen-walk"]),
+    wait("walk"),
+    say("talk", guide["examen-talk"]),
+    wait("talk"),
+    say("ahead", guide["examen-ahead"]),
+    wait("ahead"),
+    say("night", guide.amen),
+    bell("night"),
+  ];
+};
+
 const phrasesOf = (cue: Extract<Cue, { kind: "read" }>) => {
   let t = 0;
   return cue.passage.phrases.map((p) => {
@@ -122,7 +144,8 @@ export function layOut(cues: Cue[], settings: Settings, short = false): Timeline
   const placed: Placed[] = [];
   const sounds: Sound[] = [];
   for (const c of cues) {
-    const dur = fixed(c) + (!short && c.kind === "silence" ? (left * (c.share ?? 0)) / shares : 0);
+    const dur =
+      fixed(c) + (!short && c.kind === "silence" ? (left * (c.share ?? 0)) / (shares || 1) : 0);
     placed.push({ ...c, start: t, dur });
     if (c.kind === "bell") sounds.push({ start: t, bell: true });
     if (c.kind === "say")

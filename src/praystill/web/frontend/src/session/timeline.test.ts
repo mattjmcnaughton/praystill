@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { passages } from "../content";
-import { type Settings, examen, layOut, lectio, oneWord, silenceIn } from "./timeline";
+import {
+  type Settings,
+  examen,
+  examenAtOwnPace,
+  layOut,
+  lectio,
+  oneWord,
+  silenceIn,
+} from "./timeline";
 
 const at = (minutes: number, every = 0): Settings => ({ minutes, bell: "Bowl", every });
 
@@ -20,6 +28,15 @@ describe("layOut", () => {
   it("fits the examen and one-word prayer too", () => {
     expect(layOut(examen(), at(5)).total).toBeCloseTo(300);
     expect(layOut(oneWord(), at(20)).total).toBeCloseTo(1200);
+  });
+
+  it("gives the examen at your own pace one spoken line and one wait per step", () => {
+    const { cues, total } = layOut(examenAtOwnPace(), at(5));
+    const order = (kind: string) => cues.filter((c) => c.kind === kind).map((c) => c.step);
+    expect(order("silence")).toEqual(["still", "thanks", "walk", "talk", "ahead"]);
+    expect(order("say")).toEqual(["still", "thanks", "walk", "talk", "ahead", "night"]);
+    expect(total).toBeGreaterThan(20);
+    expect(total).toBeLessThan(90);
   });
 
   it("reads the same recording more slowly each time", () => {

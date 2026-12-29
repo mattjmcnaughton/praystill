@@ -6,7 +6,7 @@ import { Bar, BarButton, Button, Passage, Said, type SaveState, Saved, Top } fro
 
 type Controls = { paused?: boolean; onPause?: (on: boolean) => void; onEnd?: () => void };
 
-const Running = ({ paused, onPause, onEnd }: Controls) => (
+export const Running = ({ paused, onPause, onEnd }: Controls) => (
   <Bar>
     <BarButton onClick={() => onPause?.(!paused)}>{paused ? "Go on" : "Pause"}</BarButton>
     <BarButton onClick={onEnd}>End</BarButton>

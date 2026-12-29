@@ -17,4 +17,9 @@ export const GiveThanks: Story = { args: { step: "thanks" } };
 export const WalkBack: Story = { args: { step: "walk", hour: 16.5, marks } };
 export const TalkToGod: Story = { args: { step: "talk", marks, chosen: 13.5 } };
 export const LookAhead: Story = { args: { step: "ahead" } };
+/** Hands-free: the light and the words move by themselves. */
+export const GuidedWalk: Story = {
+  args: { step: "walk", pace: "guided", part: "midday", hour: 12.5 },
+};
+export const GuidedPaused: Story = { args: { step: "thanks", pace: "guided", paused: true } };
 export const Night: Story = { args: { step: "ahead" }, render: () => <GoodNight marks={marks} /> };
