@@ -36,7 +36,7 @@ RECEIVER = (
     "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcx"
     "aOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
 )
-AUTH = "BTBZMqHH6r4Tts7J_aSIgg"
+AUTH = "BTBZMqHH6r4Tts7J_aSIgg"  # gitleaks:allow (RFC 8291 Appendix A test vector)
 ORIGIN = "https://praystill.example.test"
 APPLE = "https://web.push.apple.com/subscription"
 NOTE = PushMessage("Come and rest a while.", "pray-day-0700")

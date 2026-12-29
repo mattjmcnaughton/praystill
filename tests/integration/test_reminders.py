@@ -33,7 +33,7 @@ P256DH = (
     "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcx"
     "aOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
 )
-AUTH = "BTBZMqHH6r4Tts7J_aSIgg"
+AUTH = "BTBZMqHH6r4Tts7J_aSIgg"  # gitleaks:allow (RFC 8291 Appendix A test vector)
 
 
 def device(n: int = 1, auth: str = AUTH) -> dict:
