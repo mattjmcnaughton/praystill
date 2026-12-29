@@ -17,6 +17,8 @@ const me: Me = {
   last_passage: null,
   reading: null,
   memory_due: 0,
+  reminder_times: [],
+  push_key: null,
 };
 
 const earlier: Conversation = {

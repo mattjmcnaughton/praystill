@@ -3,6 +3,8 @@ import { useId, useState } from "react";
 import { Screen } from "../Wall";
 import type { Voice } from "../content";
 import type { Backend, Me, Prayer, Streak } from "../lib/backend";
+import { type PushState, disable, enable, pushState } from "../lib/push";
+import { useConfirmedWrite } from "../lib/writes";
 import { Bar, BarButton, Button, Choice, Heading, Note, Top } from "../ui";
 
 const voices: [Voice, string][] = [
@@ -10,13 +12,21 @@ const voices: [Voice, string][] = [
   ["male", "man"],
 ];
 
-/** Who reads to you, your OpenRouter key, and signing out. */
+/** Who reads to you, your reminders, your OpenRouter key, and signing out. */
 export function SettingsScreen({
   backend,
   me,
   onBack,
   onAgents,
-}: { backend: Backend; me?: Me; onBack?: () => void; onAgents?: () => void }) {
+  phone,
+}: {
+  backend: Backend;
+  me?: Me;
+  onBack?: () => void;
+  onAgents?: () => void;
+  /** What this phone can do about reminders; read from the browser when not given. */
+  phone?: PushState;
+}) {
   const queryClient = useQueryClient();
   const [key, setKey] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["me"], exact: true });
@@ -47,6 +57,8 @@ export function SettingsScreen({
         onChange={(v) => voice.mutate(v)}
       />
       {voice.isError && <Note alert>The reader was not changed. Try again.</Note>}
+
+      {me?.push_key && <Reminders backend={backend} me={me} pushKey={me.push_key} phone={phone} />}
 
       <div className="mt-6 border-t border-rule pt-3">
         <p className="text-[15px] text-dim">OpenRouter key</p>
@@ -117,6 +129,145 @@ export function SettingsScreen({
         <BarButton onClick={onBack}>Back</BarButton>
       </Bar>
     </Screen>
+  );
+}
+
+const MAX_REMINDERS = 3;
+// What "Add a time" offers first: morning, evening, midday.
+const SUGGESTED = ["07:00", "21:00", "12:00"];
+const hhmm = (t: string) => t.slice(0, 5);
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** One reminder time. A phone's wheel or a desktop's fields change it; leaving saves it. */
+function ReminderTime({
+  at,
+  onSave,
+  onRemove,
+  disabled,
+}: {
+  at: string;
+  onSave: (next: string) => void;
+  onRemove: () => void;
+  disabled: boolean;
+}) {
+  const [draft, setDraft] = useState(at);
+  const [was, setWas] = useState(at);
+  if (at !== was) {
+    setWas(at);
+    setDraft(at);
+  }
+  return (
+    <div className="flex min-h-[46px] items-center justify-between">
+      <input
+        type="time"
+        aria-label="Reminder time"
+        value={draft}
+        disabled={disabled}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          if (draft && draft !== at) onSave(draft);
+          else setDraft(at);
+        }}
+        className="min-h-[44px] bg-transparent text-[17px] font-semibold underline decoration-[1.5px] underline-offset-[6px] focus:outline-none disabled:text-dim"
+      />
+      <button
+        type="button"
+        className="min-h-[44px] text-[16px] underline underline-offset-4 disabled:text-dim"
+        disabled={disabled}
+        onClick={onRemove}
+      >
+        Remove
+      </button>
+    </div>
+  );
+}
+
+const PHONE_NOTES: Partial<Record<PushState, string>> = {
+  on: "Reminders come to this phone.",
+  blocked: "Notifications are turned off for Praystill in this phone's Settings.",
+  needs_home_screen:
+    "To get reminders on iPhone, add Praystill to your Home Screen and open it from there.",
+  unsupported: "This browser can't show reminders.",
+};
+
+/** Up to three times a day, and whether this phone gets them. */
+function Reminders({
+  backend,
+  me,
+  pushKey,
+  phone,
+}: { backend: Backend; me: Me; pushKey: string; phone?: PushState }) {
+  const queryClient = useQueryClient();
+  const save = useConfirmedWrite({
+    write: (times: string[]) => backend.setReminders(times, timeZone()),
+    queryKey: ["me"],
+    apply: (current: Me | undefined, reply) =>
+      current && { ...current, reminder_times: reply.reminder_times },
+  });
+  const read = useQuery({ queryKey: ["push-state"], queryFn: pushState, enabled: !phone });
+  const toggle = useMutation({
+    mutationFn: async (on: boolean) => (on ? enable(pushKey) : disable().then(() => true)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["push-state"], exact: true }),
+  });
+  const state = phone ?? read.data;
+  // Show the times being saved, then whatever the server confirms.
+  const times = save.isPending ? save.variables : (me.reminder_times ?? []).map(hhmm);
+  const without = (i: number) => times.filter((_, j) => j !== i);
+
+  return (
+    <div className="mt-6 border-t border-rule pt-3">
+      <p className="text-[15px] text-dim">Reminders to pray</p>
+      {times.map((at, i) => (
+        <ReminderTime
+          key={`${i}-${at}`}
+          at={at}
+          disabled={save.isPending}
+          onSave={(next) => save.mutate([...without(i), next])}
+          onRemove={() => save.mutate(without(i))}
+        />
+      ))}
+      {times.length < MAX_REMINDERS && (
+        <button
+          type="button"
+          className="min-h-[44px] text-[16px] underline underline-offset-4 disabled:text-dim"
+          disabled={save.isPending}
+          onClick={() =>
+            save.mutate([...times, SUGGESTED.find((t) => !times.includes(t)) ?? "08:00"])
+          }
+        >
+          {save.isPending ? "Saving…" : times.length ? "Add another time" : "Add a time"}
+        </button>
+      )}
+      {save.isError && <Note alert>Your reminders were not changed. Try again.</Note>}
+
+      {state === "off" && (
+        <div className="mt-2">
+          <Button onClick={() => toggle.mutate(true)} disabled={toggle.isPending}>
+            {toggle.isPending ? "Asking…" : "Get reminders on this phone"}
+          </Button>
+        </div>
+      )}
+      {state && PHONE_NOTES[state] && (
+        <Note>
+          {PHONE_NOTES[state]}{" "}
+          {state === "on" && (
+            <button
+              type="button"
+              className="underline underline-offset-4"
+              disabled={toggle.isPending}
+              onClick={() => toggle.mutate(false)}
+            >
+              {toggle.isPending ? "Stopping…" : "Stop on this phone"}
+            </button>
+          )}
+        </Note>
+      )}
+      {toggle.data === false && <Note alert>Notifications were not allowed on this phone.</Note>}
+      {toggle.isError && <Note alert>Reminders could not be set up on this phone. Try again.</Note>}
+      <Note>
+        Each is a short invitation to pray, once a day at each time, in your phone's time zone.
+      </Note>
+    </div>
   );
 }
 
@@ -195,8 +346,6 @@ function Rhythm({ streak }: { streak: Streak }) {
     </div>
   );
 }
-
-const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** The prayers you have prayed, newest first, under how often you have prayed. */
 export function History({ backend, onBack }: { backend: Backend; onBack?: () => void }) {

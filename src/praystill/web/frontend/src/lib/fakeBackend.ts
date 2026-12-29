@@ -32,6 +32,7 @@ export function fakeBackend({
   prayers = [] as Prayer[],
   streak = { today: "2026-12-29", days: [] as string[], in_a_row: 0, longest: 0 } as Streak,
   memorizing = false,
+  reminders = [] as string[],
 }: {
   recordMs?: number;
   replyMs?: number;
@@ -42,6 +43,8 @@ export function fakeBackend({
   streak?: Streak;
   /** Start with four sample passages being memorized, three of them due today. */
   memorizing?: boolean;
+  /** Daily reminder times, "HH:MM:SS". */
+  reminders?: string[];
 } = {}): Backend & { saved: Prayer[] } {
   const me: Me = {
     email: "friend@example.test",
@@ -52,6 +55,8 @@ export function fakeBackend({
     last_passage: null,
     reading: null,
     memory_due: 0,
+    reminder_times: reminders,
+    push_key: "BFakeServerKeyForStorybookOnly",
   };
   const lit = new Map<string, Set<number>>();
   const verseText = (book: string, chapter: number) =>
@@ -205,6 +210,10 @@ export function fakeBackend({
     removeKey: async () => {
       me.model_key_hint = null;
       return later({});
+    },
+    setReminders: async (times) => {
+      me.reminder_times = [...new Set(times.map((t) => `${t.slice(0, 5)}:00`))].sort();
+      return later({ reminder_times: me.reminder_times });
     },
     signOut: () => later({}),
     books: () =>

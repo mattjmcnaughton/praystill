@@ -16,6 +16,8 @@ const me: Me = {
   last_passage: null,
   reading: null,
   memory_due: 0,
+  reminder_times: [],
+  push_key: null,
 };
 
 export const WithoutAKey: Story = {
@@ -23,6 +25,27 @@ export const WithoutAKey: Story = {
 };
 export const WithAKey: Story = {
   render: () => <SettingsScreen backend={fakeBackend()} me={{ ...me, model_key_hint: "4c2e" }} />,
+};
+const reminding = { ...me, push_key: "BServerKey", reminder_times: ["07:00:00", "21:00:00"] };
+export const RemindersOnThisPhone: Story = {
+  render: () => (
+    <SettingsScreen
+      backend={fakeBackend({ reminders: reminding.reminder_times })}
+      me={reminding}
+      phone="on"
+    />
+  ),
+};
+export const NoRemindersYet: Story = {
+  render: () => (
+    <SettingsScreen backend={fakeBackend()} me={{ ...reminding, reminder_times: [] }} phone="off" />
+  ),
+};
+export const RemindersInSafari: Story = {
+  render: () => <SettingsScreen backend={fakeBackend()} me={reminding} phone="needs_home_screen" />,
+};
+export const NotificationsBlocked: Story = {
+  render: () => <SettingsScreen backend={fakeBackend()} me={reminding} phone="blocked" />,
 };
 export const NoPrayersYet: Story = { render: () => <History backend={fakeBackend()} /> };
 

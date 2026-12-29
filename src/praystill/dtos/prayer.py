@@ -1,7 +1,7 @@
 """Request and reply bodies for scripture, recordings, prayers and settings."""
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -100,10 +100,30 @@ class Me(BaseModel):
     # Where the person stopped reading, and how many passages are due today.
     reading: ReadingOut | None = None
     memory_due: int = 0
+    # Daily reminder times, and the key a browser subscribes to notifications
+    # with; null when this server sends none.
+    reminder_times: list[time]
+    push_key: str | None
 
 
 class ChooseVoice(BaseModel):
     voice: Voice
+
+
+class ReminderTimes(BaseModel):
+    times: list[time] = Field(max_length=3)
+    time_zone: str = Field(min_length=1, max_length=64)
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=200)
+
+
+class PushDeviceIn(BaseModel):
+    endpoint: str = Field(max_length=2048)
+    keys: PushKeys
+    time_zone: str | None = Field(None, max_length=64)
 
 
 class ModelKey(BaseModel):

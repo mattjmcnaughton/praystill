@@ -36,6 +36,10 @@ export type Me = {
   reading: Reading | null;
   /** Passages due in today's review. */
   memory_due: number;
+  /** Daily reminder times, "HH:MM:SS" on the phone's wall clock. */
+  reminder_times: string[];
+  /** The key a browser subscribes to reminders with; null when the server sends none. */
+  push_key: string | null;
 };
 export type Reading = { book: string; chapter: number; verse: number; reference: string };
 export type Highlight = {
@@ -155,6 +159,7 @@ export type Backend = {
   setVoice(voice: Voice): Promise<unknown>;
   saveKey(key: string): Promise<unknown>;
   removeKey(): Promise<unknown>;
+  setReminders(times: string[], timeZone: string): Promise<{ reminder_times: string[] }>;
   signOut(): Promise<unknown>;
   books(): Promise<Book[]>;
   chapter(book: string, chapter: number): Promise<Verse[]>;
@@ -217,6 +222,10 @@ export const server: Backend = {
   setVoice: (voice) => explained(apiWrite("/api/me/voice", { method: "PUT", body: { voice } })),
   saveKey: (key) => explained(apiWrite("/api/me/model-key", { method: "PUT", body: { key } })),
   removeKey: () => explained(apiWrite("/api/me/model-key", { method: "DELETE" })),
+  setReminders: (times, timeZone) =>
+    explained(
+      apiWrite("/api/me/reminders", { method: "PUT", body: { times, time_zone: timeZone } }),
+    ),
   signOut: () => apiWrite("/api/auth/logout", { method: "POST" }),
   books: () => apiFetch("/api/books"),
   chapter: (book, chapter) => apiFetch(`/api/books/${book}/chapters/${chapter}`),

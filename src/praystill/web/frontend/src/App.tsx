@@ -22,6 +22,7 @@ import { Books, type Chapter, Highlights, Reader } from "./screens/Read";
 import { Review } from "./screens/Review";
 import { Kept, Lectio, OneWord } from "./screens/Praying";
 import { History, SettingsScreen } from "./screens/Settings";
+import { usePushLifecycle } from "./lib/push";
 import { touch } from "./session/sound";
 import {
   type Pace,
@@ -71,6 +72,7 @@ export function App({
 }) {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: backend.me });
+  usePushLifecycle(me.data?.push_key);
   const voice = me.data?.voice ?? "female";
 
   const [time, setTime] = useState(startAt);

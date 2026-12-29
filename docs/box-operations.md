@@ -65,6 +65,13 @@ sent back to `/?refused=1` has an unverified email or one not on the list.
   print(Fernet.generate_key().decode())"`). Without it nobody can save a key, so no
   new passage is recorded. Changing it makes every saved key unreadable: people add
   theirs again.
+- Secret `VAPID_PRIVATE_KEY`: the key reminders are signed with (Web Push, as in
+  Koach), made with `uv run python -c "from praystill.services.push import
+  new_private_key; print(new_private_key())"`. Without it the server sends no
+  reminders and Settings doesn't offer them. Changing it orphans every phone's
+  subscription until the app is next opened, which registers it again.
+  Reminders tick every 5 minutes inside the web service and query Neon only
+  when one is due, so Neon still suspends between them.
 - Recordings are written under `AMP_DEPLOYMENT_DATA_DIRECTORY/recordings`, which
   survives redeploys. Losing them costs a re-recording, a cent or two a passage; their
   rows in `recording` then point at missing files, so delete those rows too.

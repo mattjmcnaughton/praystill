@@ -26,10 +26,13 @@ reader, `female` or `male`.
 
 | Method | Path | Description |
 | ------ | ---- | ----------- |
-| GET | `/api/me?today=` | Email, voice, the last four characters of their OpenRouter key, whether the server can store keys, the latest kept phrase, the last passage prayed, where they stopped reading (`reading`) and how many passages are due to review on `today`, their own date (`memory_due`) |
+| GET | `/api/me?today=` | Email, voice, the last four characters of their OpenRouter key, whether the server can store keys, the latest kept phrase, the last passage prayed, where they stopped reading (`reading`) and how many passages are due to review on `today`, their own date (`memory_due`), the daily `reminder_times`, and the `push_key` browsers subscribe with (`null` when the server sends no reminders) |
 | PUT | `/api/me/voice` | `{"voice": "female" \| "male"}` |
 | PUT | `/api/me/model-key` | `{"key": "sk-or-…"}`; checked with OpenRouter, stored encrypted, never returned |
 | DELETE | `/api/me/model-key` | Forgets the key |
+| PUT | `/api/me/reminders` | `{"times": ["07:00", "21:00"], "time_zone": "America/New_York"}`: up to three daily reminder times on that zone's wall clock |
+| POST | `/api/push-devices` | `{"endpoint", "keys": {"p256dh", "auth"}, "time_zone"}`: keeps this browser's push subscription (Apple's, Google's, Mozilla's or Microsoft's push service only) and the phone's zone. The app sends it on every launch. `409` when the endpoint is another person's with other keys |
+| DELETE | `/api/push-devices/{id}` | Stops reminders to that browser |
 | GET | `/api/books` | The 66 books of the BSB with their chapter counts |
 | GET | `/api/books/{code}/chapters/{n}` | That chapter's verses as text; verses of poetry also as their `lines` |
 | GET | `/api/passages` | Recorded passages, newest first; `ready` means recorded in your voice |

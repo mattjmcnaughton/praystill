@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
+from praystill.services.push import load_private_key
+
 # The agent model value that resolves to the deterministic stub.
 STUB_MODEL = "stub"
 # OpenRouter models the agent may use: each has zero data retention endpoints.
@@ -56,6 +58,10 @@ class Settings(BaseSettings):
     # The built-in agent's model, reached through OpenRouter with each person's
     # own key. "stub" is a deterministic model for tests and development.
     agent_model: str = "anthropic/claude-sonnet-5.5"
+    # Reminders over Web Push: the VAPID private key, a P-256 scalar in
+    # base64url (`services/push.new_private_key`). Without it nothing is sent
+    # and Settings offers no reminders.
+    vapid_private_key: SecretStr = SecretStr("")
 
     @field_validator("agent_model")
     @classmethod
@@ -64,6 +70,17 @@ class Settings(BaseSettings):
             allowed = ", ".join(sorted(MODEL_ALLOWLIST))
             raise ValueError(f"AGENT_MODEL must be stub or one of {allowed}")
         return model
+
+    @field_validator("vapid_private_key")
+    @classmethod
+    def _vapid_key(cls, key: SecretStr) -> SecretStr:
+        """Refuse a key that isn't one at start, rather than at the first send."""
+        if key.get_secret_value():
+            try:
+                load_private_key(key.get_secret_value())
+            except ValueError:
+                raise ValueError("VAPID_PRIVATE_KEY is not a P-256 key") from None
+        return key
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 

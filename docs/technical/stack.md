@@ -70,3 +70,20 @@ Built the way Koach is (its ADRs 0003, 0004, 0008, 0017 and 0020), at Praystill'
   URL anyone can choose, so `services/oauth_metadata.py` reaches public addresses only.
 - **Tokens are short and rotate.** Access tokens last an hour, refresh tokens 90 days
   from their last use, and replaying a used code or refresh token ends the connection.
+
+## Reminders
+
+Built the way Koach is (its ADR 0018), which ported Aleph's Web Push:
+
+- **Web Push to the Home Screen app,** with a hand-written sender over
+  `cryptography`, `joserfc` and `httpx` (`services/push.py`), tested against RFC 8291's
+  own vector. iOS offers push only to a Home Screen app, and only after a tap.
+- **Up to three times a day,** always sent, and a tap opens the app. The time zone is
+  the phone's, sent again on every launch, so reminders follow a traveller.
+- **A 5-minute tick inside the web process holds the schedule in memory** and queries
+  Neon only when a reminder is due, so Neon's compute suspends between reminders.
+  Aleph's hourly scan would wake it 24 times a day; checking the database every tick
+  would keep it awake all day.
+- **A claim row makes each reminder go once,** across ticks, restarts and machines. A
+  reminder more than 2 hours late, after a deploy or a pause, is dropped.
+- **Reminder settings are the person's only,** on `PERSON_ONLY`: no agent sets them.

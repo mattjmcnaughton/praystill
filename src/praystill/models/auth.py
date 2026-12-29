@@ -1,13 +1,15 @@
 """Sign-in records. Cookies hold random tokens; these tables hold only digests."""
 
-from datetime import datetime
+from datetime import datetime, time
 
 from sqlalchemy import (
+    ARRAY,
     Boolean,
     DateTime,
     ForeignKey,
     String,
     Text,
+    Time,
     UniqueConstraint,
     func,
 )
@@ -46,6 +48,10 @@ class User(Base):
     external_reads_prayers: Mapped[bool] = mapped_column(
         Boolean, server_default="false"
     )
+    # Daily reminder times on the wall clock of `time_zone`, the IANA zone the
+    # person's phone last reported. Empty when they want none.
+    reminder_times: Mapped[list[time]] = mapped_column(ARRAY(Time), server_default="{}")
+    time_zone: Mapped[str | None] = mapped_column(String(64))
 
 
 class BrowserSession(Base):

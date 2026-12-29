@@ -33,7 +33,7 @@ from praystill.models import (
     Recording,
     User,
 )
-from praystill.services import memory, prayers, reading, recording, scripture
+from praystill.services import memory, prayers, reading, recording, reminders, scripture
 from praystill.services.openrouter import OpenRouter
 
 
@@ -101,6 +101,8 @@ async def me(
         voice=user.voice,
         model_key_hint=user.model_key_hint,
         keys_enabled=bool(config.model_key_encryption_key.get_secret_value()),
+        reminder_times=user.reminder_times,
+        push_key=reminders.sender(config).public_key,
         kept=Kept(
             phrase=kept_row[0].kept_phrase or "",
             reference=kept_row[1],
