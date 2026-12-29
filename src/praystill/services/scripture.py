@@ -15,7 +15,21 @@ MAX_VERSES = 12
 MAX_CHARS = 900
 # A prose phrase this long is split again before a joining word near its middle.
 LONG_PHRASE = 9
-JOINERS = {"and", "but", "for", "so", "that", "yet", "because", "when", "while"}
+# Longer than this, a line beside poetry is prose: Romans 8:35 introducing a psalm.
+LONG_LINE = 14
+JOINERS = {
+    "and",
+    "but",
+    "for",
+    "so",
+    "that",
+    "yet",
+    "because",
+    "when",
+    "while",
+    "than",
+    "unless",
+}
 
 
 def tidy(text: str) -> str:
@@ -142,13 +156,40 @@ def balance_quotes(text: str) -> str:
     return "".join(c for c, k in zip(text, keep, strict=True) if k)
 
 
+def _join_broken(lines: list[dict]) -> list[dict]:
+    """Poetry whose lines the source breaks at a footnote, put back together:
+    "Blessed" / "are the poor in spirit," and "from the evil" / "one." / "’"."""
+    out: list[dict] = []
+    carry: dict | None = None
+    for line in lines:
+        text = line["text"]
+        if carry:
+            line = {"text": f"{carry['text']} {text}", "indent": carry["indent"]}
+            carry = None
+        if not any(c.isalnum() for c in text) and out:
+            out[-1] = {**out[-1], "text": out[-1]["text"] + text}
+            continue
+        ends = re.search(r"[,;:.?!—][”’\"')]*$", text)
+        words = len(line["text"].split())
+        if words <= 3 and not ends:
+            carry = line
+        elif words <= 2 and out and not re.search(r"[.?!][”’\"')]*$", out[-1]["text"]):
+            out[-1] = {**out[-1], "text": f"{out[-1]['text']} {line['text']}"}
+        else:
+            out.append(line)
+    return [*out, carry] if carry else out
+
+
 def phrases_of(lines: list[dict]) -> list[dict]:
     """The phrases a passage shows, one at a time, as it is read."""
+    if _is_poetry(lines):
+        lines = _join_broken(lines)
     texts = balance_quotes("\n".join(line["text"] for line in lines)).split("\n")
     lines = [{**line, "text": t} for line, t in zip(lines, texts, strict=True)]
     out: list[dict] = []
+    poetry = _is_poetry(lines)
     for line in lines:
-        if line["indent"] or _is_poetry(lines):
+        if line["indent"] or (poetry and len(line["text"].split()) <= LONG_LINE):
             out.append(line)
         else:
             out += [{"text": p, "indent": False} for p in _split_prose(line["text"])]

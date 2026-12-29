@@ -16,5 +16,6 @@ pnpm test-e2e       # Playwright against the production build
   into one audio file. An iPhone keeps playing a file when the screen locks, but stops
   sound that a page makes live.
 - `src/assets/audio/` holds the guide's lines in each voice (`female/`, `male/`) and the
-  sample passages for Storybook (`samples/`). Passages people pray are recorded on the
+  sample passages for Storybook (`samples/`). `src/assets/starters.json` lists the
+  well-known passages everyone is offered. Passages people pray are recorded on the
   server. Scripture is the Berean Standard Bible, which is in the public domain.

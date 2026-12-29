@@ -68,6 +68,42 @@ def test_poetry_keeps_its_lines_and_indents() -> None:
     assert phrases_of(lines) == lines
 
 
+def test_poetry_broken_at_a_footnote_is_put_back_together() -> None:
+    lines = [
+        {"text": "Happy", "indent": False},
+        {"text": "are those who wait,", "indent": False},
+        {"text": "in the garden as", "indent": True},
+        {"text": "Bread", "indent": False},
+        {"text": "and salt for the", "indent": True},
+        {"text": "road.", "indent": True},
+        {"text": "’", "indent": True},
+        {"text": "Sing now.", "indent": False},
+    ]
+    assert phrases_of(lines) == [
+        {"text": "Happy are those who wait,", "indent": False},
+        {"text": "in the garden as", "indent": True},
+        {"text": "Bread and salt for the road.", "indent": False},
+        {"text": "Sing now.", "indent": False},
+    ]
+
+
+def test_prose_that_introduces_poetry_is_still_split() -> None:
+    prose = (
+        "The keeper walked down to the harbor at dusk, and he sang to the boats there."
+    )
+    lines = [
+        {"text": prose, "indent": False},
+        {"text": "Come home, little boats,", "indent": False},
+        {"text": "the water is dark.", "indent": True},
+    ]
+    assert [p["text"] for p in phrases_of(lines)] == [
+        "The keeper walked down to the harbor at dusk,",
+        "and he sang to the boats there.",
+        "Come home, little boats,",
+        "the water is dark.",
+    ]
+
+
 def test_verses_drop_superscriptions_and_footnote_markers() -> None:
     content = [
         {"text": "A song for the evening.", "descriptive": True},

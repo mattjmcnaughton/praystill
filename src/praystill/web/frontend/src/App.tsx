@@ -64,6 +64,7 @@ export function App({
   const [place, setPlace] = useState<Place>("opening");
   const [settings, setSettings] = useState<Settings>({ minutes: 10, bell: "Bowl", every: 2 });
   const [passageId, setPassageId] = useState<number | null>(null);
+  const [group, setGroup] = useState<string | null>(null);
   const [kept, setKept] = useState<number | null>(null);
   const [word, setWord] = useState(words[1]);
   const [hour, setHour] = useState(16.5);
@@ -152,6 +153,12 @@ export function App({
     setStartError(null);
     setPlace(to);
   };
+  const open = (id: number) => {
+    setPassageId(id);
+    setKept(null);
+    record.reset();
+    go("lectio");
+  };
   const begin = async (
     practice: PrayerIn["practice"],
     plan: Parameters<typeof player.start>[0],
@@ -230,13 +237,14 @@ export function App({
     return (
       <ChoosePassage
         backend={backend}
+        group={group}
+        onGroup={setGroup}
         onBack={() => go("opening")}
         onOther={() => go("pick")}
-        onChoose={(id) => {
-          setPassageId(id);
-          setKept(null);
-          record.reset();
-          go("lectio");
+        onChoose={open}
+        onChosen={(p) => {
+          keep(p);
+          open(p.id);
         }}
       />
     );
@@ -248,10 +256,7 @@ export function App({
         onBack={() => go("choose")}
         onChosen={(p) => {
           keep(p);
-          setPassageId(p.id);
-          setKept(null);
-          record.reset();
-          go("lectio");
+          open(p.id);
         }}
       />
     );
@@ -431,7 +436,10 @@ export function App({
       onSettings={() => openSettings("opening")}
       onHistory={() => go("history")}
       onChoose={(p) => {
-        if (p === "lectio") return go("choose");
+        if (p === "lectio") {
+          setGroup(null);
+          return go("choose");
+        }
         go(p);
       }}
     />

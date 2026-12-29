@@ -172,7 +172,7 @@ export function Passage({
         const look = `block scroll-mb-10 text-left transition-opacity duration-700 motion-reduce:transition-none ${onKeep ? "decoration-1 underline-offset-[6px] hover:underline" : ""} ${p.indent ? "pl-12" : "pl-7"} -indent-7 ${i < shown ? "" : "opacity-0"} ${kept === i ? "underline decoration-[1.5px] underline-offset-[6px]" : ""}`;
         return onKeep ? (
           <button
-            key={p.text}
+            key={p.at}
             type="button"
             aria-pressed={kept === i}
             onClick={() => onKeep(i)}
@@ -181,7 +181,7 @@ export function Passage({
             {p.text}
           </button>
         ) : (
-          <span key={p.text} className={look}>
+          <span key={p.at} className={look}>
             {p.text}
           </span>
         );

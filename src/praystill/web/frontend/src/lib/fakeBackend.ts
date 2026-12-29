@@ -1,4 +1,4 @@
-import { type Voice, passages } from "../content";
+import { type Voice, passages, starters } from "../content";
 import type { Backend, Me, Prayer, ServerPassage } from "./backend";
 
 /**
@@ -81,7 +81,14 @@ export function fakeBackend({
           .filter((p, i) => i < 2 || p.ready),
       ),
     passage: (id) => later(asServer(id - 1, me.voice)),
-    choose: () => later(asServer(passages.length - 1, me.voice)),
+    // The sample with these verses, or the last one for any others.
+    choose: ({ book, chapter, first }) => {
+      const ref = starters
+        .flatMap((g) => g.passages)
+        .find((s) => s.book === book && s.chapter === chapter && s.first === first)?.ref;
+      const i = passages.findIndex((p) => p.ref === ref);
+      return later(asServer(i < 0 ? passages.length - 1 : i, me.voice));
+    },
     record: async (id) => {
       if (!me.model_key_hint) throw new Error("Add your OpenRouter key in Settings.");
       await later(null, recordMs);
