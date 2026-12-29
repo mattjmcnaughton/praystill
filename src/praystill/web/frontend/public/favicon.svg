@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>Praystill</title>
+  <!-- For 16 to 32 px. Vertical edges sit on the pixel grid; no spill. -->
+  <rect width="16" height="16" fill="#aaa79e"/>
+  <path fill="#f8f4e8" d="M4 2 7 3V12L4 11ZM9 4 12 5V14L9 13Z"/>
+</svg>
