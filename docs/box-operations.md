@@ -43,6 +43,20 @@ Sign-in (OIDC, such as an Auth0 application with the callback
 - The browser origin defaults to `AMP_DEPLOYMENT_URL`. A public HTTPS origin turns
   off `/docs` and `/openapi.json` and uses `__Host-` cookies.
 
+The Auth0 application is `praystill`. It accepts only the callback
+`https://praystill.mattjmcnaughton.com/api/auth/callback`, so sign-in works only when
+the deployment's origin is that domain.
+
+The credentials are secrets on the Amp project `mattjmcnaughton/praystill`, so its orbs
+have them: `PRAYSTILL_OWNER_DATABASE_URL`, `PRAYSTILL_APP_DATABASE_URL`,
+`PRAYSTILL_OIDC_CLIENT_ID`, `PRAYSTILL_OIDC_CLIENT_SECRET`,
+`PRAYSTILL_OIDC_ALLOWED_EMAILS`, `PRAYSTILL_BROWSER_CSRF_SECRET`,
+`PRAYSTILL_MODEL_KEY_ENCRYPTION_KEY` and `PRAYSTILL_MATT_OPENROUTER_KEY`. The prefix
+keeps a development server from using the production database by accident. Copy each one
+to the deployment under its unprefixed name (`PRAYSTILL_APP_DATABASE_URL` becomes
+`DATABASE_URL`), except two that never go there: the owner's URL and Matt's OpenRouter
+key, which the app keeps encrypted in his account.
+
 To let someone in, add their email to `OIDC_ALLOWED_EMAILS` and redeploy. A person
 sent back to `/?refused=1` has an unverified email or one not on the list.
 
@@ -60,11 +74,12 @@ sent back to `/?refused=1` has an unverified email or one not on the list.
 
 ## Database: Neon with a restricted runtime role
 
-Create a Neon project (Postgres 17, the region nearest the Box). Its default role
-becomes `praystill_owner`: it owns the schema and runs migrations, and its
-credential stays in orbs. The app connects as `praystill_app`, which can read
+The Neon project is `praystill` (`shiny-dew-91225619`): Postgres 16, the version CI
+tests against, in `aws-us-east-1` with 7 days of history. Its default role is
+`praystill_owner`: it owns the schema and runs migrations, and its credential stays
+in orbs. The app connects as `praystill_app`, which can read
 and write rows but cannot change the schema, so a compromised or buggy app cannot run
-DDL. As the owner, once:
+DDL. The roles were set up once, as the owner, with:
 
 ```sql
 CREATE ROLE praystill_app LOGIN PASSWORD '<generated>';
@@ -77,6 +92,8 @@ ALTER DEFAULT PRIVILEGES FOR ROLE praystill_owner IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE praystill_owner IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO praystill_app;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+-- After the first migration: the app reads the schema revision but never sets it.
+REVOKE INSERT, UPDATE, DELETE ON alembic_version FROM praystill_app;
 ```
 
 Check it: as `praystill_app`, `CREATE TABLE probe (id int)` must fail with
@@ -86,7 +103,7 @@ Migrate from an orb with the owner credential, never from the Box:
 
 ```sh
 PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt \
-DATABASE_URL="<praystill_owner asyncpg URL with ?ssl=verify-full>" \
+DATABASE_URL="$PRAYSTILL_OWNER_DATABASE_URL" \
 just migrate
 ```
 
@@ -95,7 +112,7 @@ are already there:
 
 ```sh
 PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt \
-DATABASE_URL="<praystill_owner asyncpg URL with ?ssl=verify-full>" \
+DATABASE_URL="$PRAYSTILL_OWNER_DATABASE_URL" \
 uv run python -m praystill.load_bible
 ```
 

@@ -1,0 +1,10 @@
+{
+  "targets": {
+    "default": {
+      "on": "mattjmcnaughton/apps",
+      "name": "praystill",
+      "branch": "main",
+      "domain": "praystill.mattjmcnaughton.com"
+    }
+  }
+}
