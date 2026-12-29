@@ -190,7 +190,8 @@ export function Passage({
   );
 }
 
-export type SaveState = "saving" | "saved" | "failed" | undefined;
+/** `guest`: nobody is signed in, so nothing is saved. */
+export type SaveState = "saving" | "saved" | "failed" | "guest" | undefined;
 
 /** Whether the prayer just prayed is saved. Never claims it before the server confirms. */
 export const Saved = ({ state }: { state: SaveState }) => (
@@ -198,5 +199,6 @@ export const Saved = ({ state }: { state: SaveState }) => (
     {state === "saving" && "Saving this prayer…"}
     {state === "saved" && "Saved to your prayers."}
     {state === "failed" && "Not confirmed as saved. Check Your prayers."}
+    {state === "guest" && "Not saved, because you are not signed in."}
   </p>
 );

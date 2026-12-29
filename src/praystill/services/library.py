@@ -5,10 +5,13 @@ and so does the tool for that operation (`services/tools`), so a person in the
 app and an agent always go through the same rules.
 """
 
+import json
 from datetime import UTC, date, datetime, timedelta
+from functools import cache
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from praystill.config import Settings
@@ -209,6 +212,68 @@ async def passage(session: AsyncSession, user: User, passage_id: int) -> Passage
     if found is None:
         raise LookupError("No such passage.")
     return await _passage_out(session, found, user.voice)
+
+
+# Who reads to people who are not signed in: the voice every starter is recorded in.
+GUEST_VOICE = "female"
+STARTERS = (
+    Path(__file__).parents[1] / "web" / "frontend" / "src" / "assets" / "starters.json"
+)
+
+
+@cache
+def _starters() -> tuple[tuple[str, int, int, int], ...]:
+    """The verses of the starter passages the app offers everyone."""
+    return tuple(
+        (p["book"], p["chapter"], p["first"], p["last"])
+        for group in json.loads(STARTERS.read_text())
+        for p in group["passages"]
+    )
+
+
+def _for_guests():
+    """Starter passages already recorded. Any other passage is one a person
+    chose to pray, so it is never shown to someone who is not signed in."""
+    return (
+        select(Passage, Recording)
+        .join(Recording, Recording.passage_id == Passage.id)
+        .where(
+            Recording.status == "ready",
+            Recording.voice == GUEST_VOICE,
+            tuple_(
+                Passage.book_code,
+                Passage.chapter,
+                Passage.first_verse,
+                Passage.last_verse,
+            ).in_(_starters()),
+        )
+    )
+
+
+async def guest_passages(session: AsyncSession) -> list[PassageOut]:
+    """What someone who is not signed in may pray with."""
+    rows = await session.execute(_for_guests().order_by(Passage.id))
+    out = []
+    for passage, row in rows.all():
+        recorded = recording.as_out(row)
+        assert recorded is not None
+        recorded.audio_url = f"/api/guest/recordings/{row.id}.mp3"
+        out.append(
+            PassageOut(
+                id=passage.id,
+                reference=passage.reference,
+                phrases=passage.phrases,
+                recording=recorded,
+            )
+        )
+    return out
+
+
+async def guest_recording(session: AsyncSession, recording_id: int) -> Recording | None:
+    found = (
+        await session.execute(_for_guests().where(Recording.id == recording_id))
+    ).first()
+    return found[1] if found else None
 
 
 async def choose_passage(

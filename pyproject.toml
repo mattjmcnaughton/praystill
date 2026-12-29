@@ -36,6 +36,10 @@ packages = ["src/praystill"]
 # Ship only the built SPA from web/frontend/, never its sources or node_modules.
 exclude = ["src/praystill/web/frontend/**"]
 
+# The server reads the same list of starter passages the app shows.
+[tool.hatch.build.targets.wheel.force-include]
+"src/praystill/web/frontend/src/assets/starters.json" = "praystill/web/frontend/src/assets/starters.json"
+
 [tool.hatch.build]
 # dist/ is gitignored, which hatch would otherwise honour.
 artifacts = ["src/praystill/web/frontend/dist/**"]

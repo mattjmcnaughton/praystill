@@ -61,6 +61,16 @@ what is due; one more than a day from the server's is refused with `422`.
 | POST | `/api/memory/{id}/reviews` | `{"result": "good" \| "nearly" \| "again", "today"}`. The first review learns it (due tomorrow); then `good` lights a pane and waits 3, 7, 16, 35, 90 or 180 days, `nearly` repeats the wait, `again` drops two panes and returns tomorrow. A retry with the same `Idempotency-Key` counts once |
 | DELETE | `/api/memory/{id}` | Stop memorizing it; a part waiting for it starts today |
 
+## Without signing in
+
+Anyone may pray with the starter passages in the woman's voice. The contemplative
+prayer and the examen need no server. Nothing a guest does is saved or recorded.
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET | `/api/guest/passages` | The starter passages (`starters.json`) that are recorded, with their phrases and audio. Other people's passages are never listed |
+| GET | `/api/guest/recordings/{id}.mp3` | One of those recordings; any other is `404` |
+
 ## Companion and outside agents
 
 These routes need the person in the app; no agent can call them (`PERSON_ONLY`

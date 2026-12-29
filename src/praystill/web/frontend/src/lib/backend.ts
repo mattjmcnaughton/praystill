@@ -1,4 +1,4 @@
-import type { Passage, Voice } from "../content";
+import { type Passage, type Voice, starters } from "../content";
 import type { BellName } from "../session/timeline";
 import { sendTurn } from "./agentStream";
 import { ApiError, apiFetch, apiWrite } from "./api";
@@ -262,6 +262,42 @@ export const server: Backend = {
 export function today(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * For someone who is not signed in: the starter passages already recorded, and nothing
+ * that writes. The app hides every way to the rest, which the server refuses anyway.
+ */
+export const guestServer: Backend = {
+  ...server,
+  me: async () => ({
+    email: "",
+    voice: "female",
+    model_key_hint: null,
+    keys_enabled: false,
+    kept: null,
+    last_passage: null,
+    reading: null,
+    memory_due: 0,
+    reminder_times: [],
+    push_key: null,
+  }),
+  passages: async () => [],
+  passage: (id) => guestPassage((p) => p.id === id),
+  choose: ({ book, chapter, first, last }) => {
+    const ref = starters
+      .flatMap((g) => g.passages)
+      .find(
+        (s) => s.book === book && s.chapter === chapter && s.first === first && s.last === last,
+      )?.ref;
+    return guestPassage((p) => p.reference === ref);
+  },
+};
+
+async function guestPassage(is: (p: ServerPassage) => boolean): Promise<ServerPassage> {
+  const found = (await apiFetch<ServerPassage[]>("/api/guest/passages")).find(is);
+  if (!found) throw new Error("This passage is not recorded yet. Choose another.");
+  return found;
 }
 
 /** A recorded passage as the prayer plays it: phrases placed in its one file. */

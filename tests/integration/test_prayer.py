@@ -24,6 +24,7 @@ from sqlalchemy import text
 from praystill import db
 from praystill.app import create_app
 from praystill.config import Settings
+from praystill.services import library
 from praystill.services.openrouter import OpenRouter
 from tests.integration.test_auth import ISSUER, ORIGIN, FakeOIDC
 
@@ -427,3 +428,37 @@ def test_everything_needs_a_signed_in_person(world) -> None:
     anon = TestClient(sign_in("author").app, base_url=ORIGIN)
     for path in ("/api/me", "/api/books", "/api/passages", "/api/prayers"):
         assert anon.get(path).status_code == 401
+
+
+def test_guests_hear_only_recorded_starters(world, monkeypatch) -> None:
+    """Anyone may pray a starter passage in the guest voice. What a person chose
+    for themselves, and every write, stays behind sign-in."""
+    _, sign_in, _ = world
+    monkeypatch.setattr(library, "_starters", lambda: (("TST", 1, 1, 1),))
+    author = sign_in("author")
+    author.put("/api/me/model-key", json={"key": GOOD_KEY})
+    anon = TestClient(author.app, base_url=ORIGIN)
+    starter, chosen = choose(author, 1, 1), choose(author, 2, 2)
+    assert anon.get("/api/guest/passages").json() == []
+
+    def record(passage: dict) -> int:
+        reply = author.post(f"/api/passages/{passage['id']}/recording")
+        return reply.json()["recording"]["id"]
+
+    woman, private = record(starter), record(chosen)
+    author.put("/api/me/voice", json={"voice": "male"})
+    man = record(starter)
+    assert len({woman, private, man}) == 3
+
+    [offered] = anon.get("/api/guest/passages").json()
+    assert (offered["id"], offered["recording"]["id"]) == (starter["id"], woman)
+    audio = anon.get(offered["recording"]["audio_url"])
+    assert (audio.status_code, audio.headers["content-type"]) == (200, "audio/mpeg")
+    for other in (private, man):
+        assert anon.get(f"/api/guest/recordings/{other}.mp3").status_code == 404
+    assert anon.get(f"/api/recordings/{woman}.mp3").status_code == 401
+
+    anon.headers["origin"] = ORIGIN
+    for path in ("/api/passages", f"/api/passages/{starter['id']}/recording"):
+        assert anon.post(path, json={}).status_code in (401, 403)
+    assert anon.post("/api/prayers", json={}).status_code in (401, 403)

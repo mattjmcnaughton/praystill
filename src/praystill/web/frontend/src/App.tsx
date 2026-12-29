@@ -16,6 +16,7 @@ import {
 import { AgentsScreen } from "./screens/Agents";
 import { Companion } from "./screens/Companion";
 import { Examen, GoodNight } from "./screens/Examen";
+import { type Guest, Landing } from "./screens/Landing";
 import { MemoryHome, Queue } from "./screens/Memory";
 import { Opening } from "./screens/Opening";
 import { Books, type Chapter, Highlights, Reader } from "./screens/Read";
@@ -63,12 +64,15 @@ export function App({
   startAt = "morning",
   shortSilences = true,
   live = false,
+  guest,
 }: {
   backend: Backend;
   startAt?: "morning" | "evening";
   shortSilences?: boolean;
   /** Show the real day and time on the opening screen. */
   live?: boolean;
+  /** Nobody is signed in: open on the landing page, and save nothing. */
+  guest?: Guest;
 }) {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: backend.me });
@@ -154,7 +158,7 @@ export function App({
   const finish = (completed: boolean) => {
     const s = started.current;
     started.current = null;
-    if (!s) return;
+    if (!s || guest) return;
     const ended = new Date();
     if (!completed && ended.getTime() - s.at.getTime() < WORTH_SAVING) return;
     const lectioParts =
@@ -264,13 +268,15 @@ export function App({
     },
     onRing: () => touch.bell(settings.bell, 0.14),
   };
-  const saved = save.isPending
-    ? "saving"
-    : save.isSuccess
-      ? "saved"
-      : save.isError
-        ? "failed"
-        : undefined;
+  const saved = guest
+    ? "guest"
+    : save.isPending
+      ? "saving"
+      : save.isSuccess
+        ? "saved"
+        : save.isError
+          ? "failed"
+          : undefined;
 
   if (place === "settings")
     return (
@@ -390,7 +396,7 @@ export function App({
         group={group}
         onGroup={setGroup}
         onBack={() => go("opening")}
-        onOther={() => go("pick")}
+        onOther={guest ? undefined : () => go("pick")}
         onChoose={open}
         onChosen={(p) => {
           keep(p);
@@ -574,6 +580,15 @@ export function App({
       />
     );
 
+  const choosePractice = (p: PrayerIn["practice"]) => {
+    if (p === "lectio") {
+      setGroup(null);
+      return go("choose");
+    }
+    go(p);
+  };
+  if (guest) return <Landing {...guest} onChoose={choosePractice} />;
+
   const keptAt = me.data?.kept ? new Date(me.data.kept.at) : null;
   const keptToday = keptAt && keptAt.toDateString() === new Date().toDateString();
   return (
@@ -594,13 +609,7 @@ export function App({
         else read(at);
       }}
       onMemorize={() => go("memory")}
-      onChoose={(p) => {
-        if (p === "lectio") {
-          setGroup(null);
-          return go("choose");
-        }
-        go(p);
-      }}
+      onChoose={choosePractice}
     />
   );
 }

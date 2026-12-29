@@ -7,11 +7,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { describe, expect, it } from "vitest";
 import { App } from "./App";
 import { fakeBackend } from "./lib/fakeBackend";
+import type { Guest } from "./screens/Landing";
 
-function renderApp(backend = fakeBackend({ recordMs: 50 })) {
+function renderApp(backend = fakeBackend({ recordMs: 50 }), guest?: Guest) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <App backend={backend} />
+      <App backend={backend} guest={guest} />
     </QueryClientProvider>,
   );
   return backend;
@@ -50,6 +51,20 @@ describe("choosing a lectio passage", () => {
 
     await press("Back");
     expect(await screen.findByRole("heading", { name: "Matthew 11:28–30" })).toBeVisible();
+  });
+});
+
+describe("someone who is not signed in", () => {
+  it("can choose a starter passage but no other verses, and comes back to the landing page", async () => {
+    renderApp(undefined, {});
+    await press(/^Lectio divina/);
+    expect(await screen.findByRole("button", { name: /^Parables of Jesus/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Another passage/ })).toBeNull();
+    await press("Back");
+    expect(
+      await screen.findByRole("heading", { name: "Sign in to keep what you pray" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Read|^Memorize|Companion/ })).toBeNull();
   });
 });
 

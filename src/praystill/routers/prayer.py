@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -150,7 +150,10 @@ async def record_passage(
 async def recording_audio(
     recording_id: int, request: Request, session: Session, user: CurrentUser
 ) -> FileResponse:
-    row = await session.get(Recording, recording_id)
+    return _audio(await session.get(Recording, recording_id), request, "private")
+
+
+def _audio(row: Recording | None, request: Request, shared: str) -> FileResponse:
     if row is None or row.status != "ready" or not row.file_name:
         raise HTTPException(404, "No such recording.")
     path = Path(recording.recordings_dir(request.app.state.settings), row.file_name)
@@ -160,8 +163,23 @@ async def recording_audio(
     return FileResponse(
         path,
         media_type="audio/mpeg",
-        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+        headers={"Cache-Control": f"{shared}, max-age=31536000, immutable"},
     )
+
+
+@router.get("/guest/passages")
+async def guest_passages(session: Session, response: Response) -> list[PassageOut]:
+    """The starter passages, for anyone: no sign-in, and nothing is saved."""
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return await library.guest_passages(session)
+
+
+@router.get("/guest/recordings/{recording_id}.mp3")
+async def guest_recording(
+    recording_id: int, request: Request, session: Session
+) -> FileResponse:
+    row = await library.guest_recording(session, recording_id)
+    return _audio(row, request, "public")
 
 
 @router.post("/prayers")

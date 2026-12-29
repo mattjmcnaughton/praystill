@@ -36,6 +36,7 @@ export function ChoosePassage({
   onGroup?: (name: string | null) => void;
   onChoose?: (id: number) => void;
   onChosen?: (p: ServerPassage) => void;
+  /** Choose any verses. Left out for guests, who pray only with what is recorded. */
   onOther?: () => void;
   onBack?: () => void;
 }) {
@@ -85,7 +86,7 @@ export function ChoosePassage({
             onClick={() => onGroup?.(g.name)}
           />
         ))}
-        <Row title="Another passage" note="any verses" onClick={onOther} />
+        {onOther && <Row title="Another passage" note="any verses" onClick={onOther} />}
         {others.map((p) => (
           <Row
             key={p.id}

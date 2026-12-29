@@ -58,6 +58,8 @@ PERSON_ONLY = {
     "PATCH /api/conversations/{conversation_id}": "the conversation itself",
     "POST /api/conversations/{conversation_id}/turns": "the conversation itself",
     "GET /api/recordings/{recording_id}.mp3": "audio the app plays",
+    "GET /api/guest/passages": "for people who are not signed in",
+    "GET /api/guest/recordings/{recording_id}.mp3": "audio the app plays",
     "GET /api/prayers/streak": "a quiet count on the person's own screen",
     "PUT /api/reading": "the person's own reading and memorizing",
     "GET /api/books/{code}/chapters/{chapter}/highlights": (

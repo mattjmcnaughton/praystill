@@ -21,10 +21,31 @@ const recorded = {
   },
 };
 
-test("a signed-out visitor is asked to sign in", async ({ page }) => {
-  await page.route("**/api/auth/session", (r) => r.fulfill({ status: 401, json: {} }));
+test("a signed-out visitor prays the examen, and nothing is sent", async ({ page }) => {
+  test.setTimeout(90_000);
+  const writes: string[] = [];
+  await page.route("**/api/**", (r) => {
+    if (r.request().method() !== "GET") writes.push(r.request().url());
+    return r.fulfill({ status: 401, json: {} });
+  });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in" }).first()).toBeVisible();
+  await page.getByRole("button", { name: /^Examen/ }).click();
+  await page.getByRole("button", { name: "at my own pace" }).click();
+  await page.getByRole("button", { name: "Begin" }).click();
+  await expect(page.getByRole("heading", { name: "Be still" })).toBeVisible({ timeout: 30_000 });
+  for (const name of ["Give thanks", "Walk back through the day", "Talk to God"]) {
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Amen" }).click();
+  await expect(page.getByText("Not saved, because you are not signed in.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("heading", { name: "Be still, and pray." })).toBeVisible();
+  expect(writes).toEqual([]);
 });
 
 test("a lectio of a recorded passage plays from the opening screen", async ({ page }) => {

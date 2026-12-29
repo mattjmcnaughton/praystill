@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { App } from "../App";
-import { server } from "../lib/backend";
+import { guestServer, server } from "../lib/backend";
 import { SignedIn } from "../screens/SignedIn";
 
 export const Route = createFileRoute("/")({
@@ -8,14 +8,14 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  const common = {
+    startAt: new Date().getHours() < 15 ? ("morning" as const) : ("evening" as const),
+    shortSilences: false,
+    live: true,
+  };
   return (
-    <SignedIn>
-      <App
-        backend={server}
-        startAt={new Date().getHours() < 15 ? "morning" : "evening"}
-        shortSilences={false}
-        live
-      />
+    <SignedIn guest={(guest) => <App backend={guestServer} guest={guest} {...common} />}>
+      <App backend={server} {...common} />
     </SignedIn>
   );
 }
