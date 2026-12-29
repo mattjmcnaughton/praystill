@@ -2,8 +2,22 @@
 
 from urllib.parse import urlsplit
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings
+
+# The agent model value that resolves to the deterministic stub.
+STUB_MODEL = "stub"
+# OpenRouter models the agent may use: each has zero data retention endpoints.
+# Reviewed in code, not configuration, as in Koach.
+MODEL_ALLOWLIST = frozenset(
+    {
+        "anthropic/claude-haiku-5.5",
+        "anthropic/claude-sonnet-5.5",
+        "anthropic/claude-opus-5.5",
+        "openai/gpt-6-luna",
+        "openai/gpt-6.2-sol",
+    }
+)
 
 
 class Settings(BaseSettings):
@@ -39,6 +53,17 @@ class Settings(BaseSettings):
     # OpenRouter key. Without it nobody can save a key, so nothing new is recorded.
     model_key_encryption_key: SecretStr = SecretStr("")
     openrouter_url: str = "https://openrouter.ai/api/v1"
+    # The built-in agent's model, reached through OpenRouter with each person's
+    # own key. "stub" is a deterministic model for tests and development.
+    agent_model: str = "anthropic/claude-sonnet-5.5"
+
+    @field_validator("agent_model")
+    @classmethod
+    def _allowed_model(cls, model: str) -> str:
+        if model != STUB_MODEL and model not in MODEL_ALLOWLIST:
+            allowed = ", ".join(sorted(MODEL_ALLOWLIST))
+            raise ValueError(f"AGENT_MODEL must be stub or one of {allowed}")
+        return model
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
@@ -53,6 +78,12 @@ class Settings(BaseSettings):
             isinstance(email, str)
             and email.strip().casefold() in self.oidc_allowed_emails
         )
+
+    @model_validator(mode="after")
+    def _no_stub_in_production(self) -> "Settings":
+        if self.is_production and self.agent_model == STUB_MODEL:
+            raise ValueError("AGENT_MODEL is the stub, which production refuses")
+        return self
 
     @property
     def is_production(self) -> bool:

@@ -49,3 +49,53 @@ describe("choosing a lectio passage", () => {
     expect(await screen.findByRole("heading", { name: "Matthew 11:28–30" })).toBeVisible();
   });
 });
+
+describe("the companion", () => {
+  const send = async (text: string) => {
+    fireEvent.change(await screen.findByLabelText("Message to the companion"), {
+      target: { value: text },
+    });
+    await press("Send");
+  };
+
+  it("answers with the tools it used, and keeps the conversation", async () => {
+    renderApp(fakeBackend({ replyMs: 10 }));
+    await press("Companion");
+    expect(await screen.findByText(/Your prayers are private from the companion/)).toBeVisible();
+    await send("Something short for tonight");
+
+    expect(await screen.findByText("Searched scripture")).toBeVisible();
+    expect(await screen.findByText(/Psalm 131 is short and quiet/)).toBeVisible();
+    await screen.findByRole("button", { name: "Send" }, { timeout: 3000 });
+
+    await press("New conversation");
+    await press("Something short for tonight");
+    expect(await screen.findByText(/Psalm 131 is short and quiet/)).toBeVisible();
+    expect(screen.getByText("Read a passage")).toBeVisible();
+  });
+
+  it("keeps a refused message to send again, and opens no conversation", async () => {
+    const backend = fakeBackend();
+    backend.sendTurn = async () => {
+      throw new Error("A reply is already on its way.");
+    };
+    renderApp(backend);
+    await press("Companion");
+    await send("Is anyone there?");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A reply is already on its way.");
+    expect(screen.getByLabelText("Message to the companion")).toHaveValue("Is anyone there?");
+    expect(await screen.findByRole("navigation", { name: "Ways to begin" })).toBeVisible();
+  });
+
+  it("lets you share your prayers with the companion from its screen", async () => {
+    const backend = renderApp();
+    await press("Companion");
+    await press("Change");
+    const [companion] = await screen.findAllByRole("button", { name: "Shared" });
+    fireEvent.click(companion);
+    await screen.findByText(/The companion reads your prayers and kept phrases/);
+    expect((await backend.agentSettings()).agent_reads_prayers).toBe(true);
+    expect((await backend.agentSettings()).external_reads_prayers).toBe(false);
+  });
+});

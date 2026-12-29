@@ -15,7 +15,8 @@ export function SettingsScreen({
   backend,
   me,
   onBack,
-}: { backend: Backend; me?: Me; onBack?: () => void }) {
+  onAgents,
+}: { backend: Backend; me?: Me; onBack?: () => void; onAgents?: () => void }) {
   const queryClient = useQueryClient();
   const [key, setKey] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["me"], exact: true });
@@ -97,6 +98,15 @@ export function SettingsScreen({
         {save.isError && <Note alert>{save.error.message}</Note>}
         {remove.isError && <Note alert>The key was not removed. Try again.</Note>}
       </div>
+
+      <button
+        type="button"
+        onClick={onAgents}
+        className="group mt-6 flex min-h-[46px] w-full items-center justify-between border-t border-rule text-left"
+      >
+        <span className="text-[17px] underline-offset-[6px] group-hover:underline">Agents</span>
+        <span className="text-[15px] text-dim">the companion and outside apps</span>
+      </button>
 
       <div className="mt-6">
         <Button onClick={() => signOut.mutate()} disabled={signOut.isPending}>

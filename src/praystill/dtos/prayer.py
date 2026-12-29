@@ -1,5 +1,6 @@
 """Request and reply bodies for scripture, recordings, prayers and settings."""
 
+import uuid
 from datetime import datetime
 from typing import Literal
 
@@ -18,6 +19,14 @@ class Book(BaseModel):
 
 
 class Verse(BaseModel):
+    verse: int
+    text: str
+
+
+class VerseHit(BaseModel):
+    reference: str
+    book: str
+    chapter: int
     verse: int
     text: str
 
@@ -120,3 +129,78 @@ class PrayerOut(BaseModel):
     started_at: datetime
     ended_at: datetime
     completed: bool
+
+
+AgentMode = Literal["read_only", "apply_directly"]
+
+
+class AgentSettings(BaseModel):
+    """What agents may do. ``agent_*`` is Praystill's companion; ``external_*``
+    is every outside agent, over MCP with an API key."""
+
+    agent_mode: str
+    external_agent_mode: str
+    agent_reads_prayers: bool
+    external_reads_prayers: bool
+    # The companion's model, which receives what it reads.
+    model: str
+
+
+class AgentSettingsIn(BaseModel):
+    agent_mode: AgentMode | None = None
+    external_agent_mode: AgentMode | None = None
+    agent_reads_prayers: bool | None = None
+    external_reads_prayers: bool | None = None
+
+
+class ApiKeyIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class ApiKeyOut(BaseModel):
+    id: int
+    name: str
+    hint: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class NewApiKey(ApiKeyOut):
+    # Shown only in this reply; Praystill keeps only its digest.
+    key: str
+
+
+class ConversationSummary(BaseModel):
+    id: uuid.UUID
+    title: str
+    last_turn_at: datetime
+
+
+class ToolCallOut(BaseModel):
+    tool: str
+    status: str
+
+
+class TurnOut(BaseModel):
+    id: uuid.UUID
+    author: str
+    text: str
+    status: str
+    tool_calls: list[ToolCallOut]
+    started_at: datetime
+
+
+class ConversationOut(ConversationSummary):
+    turns: list[TurnOut]
+
+
+class ConversationChange(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=120)
+    archived: bool | None = None
+
+
+class TurnIn(BaseModel):
+    # Chosen by the app, so a resend after a dropped connection is not a second
+    # message.
+    id: uuid.UUID
+    text: str = Field(min_length=1, max_length=4000)

@@ -2,7 +2,15 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from praystill.models import Base
@@ -26,6 +34,18 @@ class User(Base):
     # Their own OpenRouter key, as Fernet ciphertext, and its last four characters.
     model_key_ciphertext: Mapped[str | None] = mapped_column(Text)
     model_key_hint: Mapped[str | None] = mapped_column(String(4))
+    # What agents may do: read_only or apply_directly. The built-in agent's,
+    # and one for every outside agent (an API key over MCP).
+    agent_mode: Mapped[str] = mapped_column(String(16), server_default="apply_directly")
+    external_agent_mode: Mapped[str] = mapped_column(
+        String(16), server_default="apply_directly"
+    )
+    # Whether agents may read this person's prayers and kept phrases, which
+    # then reach the agent's model provider. Off until the person turns it on.
+    agent_reads_prayers: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    external_reads_prayers: Mapped[bool] = mapped_column(
+        Boolean, server_default="false"
+    )
 
 
 class BrowserSession(Base):

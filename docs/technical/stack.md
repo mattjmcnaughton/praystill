@@ -44,3 +44,21 @@ Recordings are shared, so a passage is paid for once, by whoever chooses it firs
 
 - **Sound keeps playing on a locked iPhone for a full-length prayer.** If it turns out
   not to, wrap the same app with Capacitor for Apple's background audio setting.
+
+## Companion and MCP
+
+Built the way Koach is (its ADRs 0003, 0004, 0008, 0017 and 0020), at Praystill's size:
+
+- **One tool catalog** (`services/tools.py`) for the built-in companion and the MCP
+  server at `/mcp`. Each tool calls the same operation as its API route
+  (`services/library.py`); a test fails when an operation has neither a tool nor a
+  place on `PERSON_ONLY`.
+- **pydantic-ai behind one model seam** (`services/models.py`): the person's own
+  OpenRouter key, zero data retention endpoints, and a deterministic stub for tests.
+- **Replies stream over server-sent events** and outlive the request, saved Turn by
+  Turn in conversations.
+- **Two modes, Read only and Apply directly**, one for the companion and one for
+  outside agents. No Ask first: nothing in Praystill needs a pending offer yet.
+- **Prayers are private from agents by default.** What an agent reads reaches its
+  model provider, so the person turns it on, separately for each kind of agent.
+- **MCP takes API keys only.** OAuth, which hosted apps such as claude.ai need, waits.

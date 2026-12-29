@@ -23,6 +23,9 @@ export function setSession(next: BrowserSession | undefined): void {
   session = next;
 }
 
+/** The loaded session's CSRF token, for a write `apiWrite` cannot send, such as a stream. */
+export const csrfToken = (): string | undefined => session?.csrf_token;
+
 /** Read the session from the server (python-web's `GET /api/auth/session`). */
 export async function readSession(): Promise<BrowserSession> {
   const next = await apiFetch<BrowserSession>("/api/auth/session", { cache: "no-store" });

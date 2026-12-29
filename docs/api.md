@@ -39,3 +39,25 @@ reader, `female` or `male`.
 | GET | `/api/recordings/{id}.mp3` | The recording, cached for a year |
 | POST | `/api/prayers` | Saves a prayer. A retry with the same `Idempotency-Key` returns the first save |
 | GET | `/api/prayers` | Your latest prayers, newest first |
+| GET | `/api/scripture/search?q=` | Verses containing these words (Postgres full-text, English stems), best match first |
+
+## Companion and outside agents
+
+These routes need the person in the app; no agent can call them (`PERSON_ONLY`
+in `services/tools.py`).
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET, PUT | `/api/agent-settings` | Each mode (`read_only` or `apply_directly`) and whether agents may read prayers, separately for the companion and for outside agents. Prayers are private by default |
+| GET, POST | `/api/api-keys` | Keys for outside agents; the key is shown once on creation |
+| DELETE | `/api/api-keys/{id}` | Revokes a key at once |
+| GET | `/api/conversations` | The person's conversations, newest first |
+| GET, PATCH | `/api/conversations/{id}` | One conversation's Turns; rename or archive it |
+| POST | `/api/conversations/{id}/turns` | `{"id": <uuid>, "text"}`: saves the message and streams the reply as server-sent events: `tool_start`, `tool`, `text`, then `done` or `error`. Resending the same ID returns the same reply |
+
+## MCP
+
+`POST /mcp` is a stateless Streamable HTTP MCP server for outside agents, with a
+Praystill API key as the Bearer token. It offers the same tools as the companion
+(`services/tools.py`), under the outside agents' own mode and privacy choice.
+Browsers (any `Origin`) are refused. OAuth for hosted apps is not built yet.

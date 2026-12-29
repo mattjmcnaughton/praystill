@@ -13,6 +13,8 @@ import {
   fitted,
   words,
 } from "./screens/BeforeYouPray";
+import { AgentsScreen } from "./screens/Agents";
+import { Companion } from "./screens/Companion";
 import { Examen, type ExamenStep, GoodNight } from "./screens/Examen";
 import { Opening } from "./screens/Opening";
 import { Kept, Lectio, OneWord } from "./screens/Praying";
@@ -39,7 +41,9 @@ type Place =
   | "examen"
   | "night"
   | "settings"
-  | "history";
+  | "history"
+  | "companion"
+  | "agents";
 const PARTS_OF_DAY: Record<string, number> = { walk: 16.5, morning: 8, midday: 12.5, evening: 18 };
 // A prayer ended sooner than this is not saved.
 const WORTH_SAVING = 60_000;
@@ -73,9 +77,14 @@ export function App({
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [settingsFrom, setSettingsFrom] = useState<Place>("opening");
+  const [agentsFrom, setAgentsFrom] = useState<Place>("settings");
   const openSettings = (from: Place) => {
     setSettingsFrom(from);
     go("settings");
+  };
+  const openAgents = (from: Place) => {
+    setAgentsFrom(from);
+    go("agents");
   };
 
   // The passage, read again every few seconds while someone else records it.
@@ -220,7 +229,27 @@ export function App({
         : undefined;
 
   if (place === "settings")
-    return <SettingsScreen backend={backend} me={me.data} onBack={() => go(settingsFrom)} />;
+    return (
+      <SettingsScreen
+        backend={backend}
+        me={me.data}
+        onBack={() => go(settingsFrom)}
+        onAgents={() => openAgents("settings")}
+      />
+    );
+
+  if (place === "agents") return <AgentsScreen backend={backend} onBack={() => go(agentsFrom)} />;
+
+  if (place === "companion")
+    return (
+      <Companion
+        backend={backend}
+        me={me.data}
+        onBack={() => go("opening")}
+        onAgents={() => openAgents("companion")}
+        onSettings={() => openSettings("companion")}
+      />
+    );
 
   if (place === "history") return <History backend={backend} onBack={() => go("opening")} />;
 
@@ -422,6 +451,7 @@ export function App({
       now={live ? new Date() : undefined}
       onSettings={() => openSettings("opening")}
       onHistory={() => go("history")}
+      onCompanion={() => go("companion")}
       onChoose={(p) => {
         if (p === "lectio") return go("choose");
         go(p);

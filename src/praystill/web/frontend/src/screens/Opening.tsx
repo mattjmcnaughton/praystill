@@ -13,6 +13,7 @@ export function Opening({
   onChoose,
   onSettings,
   onHistory,
+  onCompanion,
 }: {
   time?: "morning" | "evening";
   /** The phrase kept from today's lectio, once there is one. */
@@ -24,6 +25,7 @@ export function Opening({
   onChoose?: (p: Practice) => void;
   onSettings?: () => void;
   onHistory?: () => void;
+  onCompanion?: () => void;
 }) {
   const morning = time === "morning";
   const quote = quotes[time];
@@ -65,6 +67,7 @@ export function Opening({
       </nav>
       <Bar>
         <BarButton onClick={onHistory}>Your prayers</BarButton>
+        {onCompanion && <BarButton onClick={onCompanion}>Companion</BarButton>}
         <BarButton onClick={onSettings}>Settings</BarButton>
       </Bar>
     </Screen>

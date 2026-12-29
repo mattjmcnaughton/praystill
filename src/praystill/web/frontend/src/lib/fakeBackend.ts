@@ -1,14 +1,32 @@
 import { type Voice, passages } from "../content";
-import type { Backend, Me, Prayer, ServerPassage } from "./backend";
+import type {
+  AgentSettings,
+  ApiKey,
+  Backend,
+  Conversation,
+  Me,
+  Prayer,
+  ServerPassage,
+  ToolCall,
+  Turn,
+} from "./backend";
 
 /**
  * An in-memory server for Storybook and tests, holding the sample passages.
  * The first sample is recorded already; the others are recorded when asked.
+ * `conversations` are the companion's earlier ones.
  */
 export function fakeBackend({
   recordMs = 2500,
+  replyMs = 700,
   keyHint = "4c2e" as string | null,
-}: { recordMs?: number; keyHint?: string | null } = {}): Backend & { saved: Prayer[] } {
+  conversations = [] as Conversation[],
+}: {
+  recordMs?: number;
+  replyMs?: number;
+  keyHint?: string | null;
+  conversations?: Conversation[];
+} = {}): Backend & { saved: Prayer[] } {
   const me: Me = {
     email: "friend@example.test",
     voice: "male",
@@ -19,6 +37,15 @@ export function fakeBackend({
   };
   const recorded = new Set([`${passages[0].id}:male`, `${passages[0].id}:female`]);
   const saved: Prayer[] = [];
+  const agent: AgentSettings = {
+    agent_mode: "apply_directly",
+    external_agent_mode: "apply_directly",
+    agent_reads_prayers: false,
+    external_reads_prayers: false,
+    model: "anthropic/claude-sonnet-5.5",
+  };
+  const keys: ApiKey[] = [];
+  const talks = new Map<string, Conversation>(conversations.map((c) => [c.id, structuredClone(c)]));
   const later = <T>(value: T, ms = 150) =>
     new Promise<T>((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
   const asServer = (i: number, voice: Voice): ServerPassage => {
@@ -108,5 +135,91 @@ export function fakeBackend({
       return later(row);
     },
     prayers: () => later(saved),
+    agentSettings: () => later(agent),
+    setAgentSettings: async (change) => {
+      Object.assign(agent, change);
+      return later(agent);
+    },
+    apiKeys: () => later(keys),
+    createApiKey: async (name) => {
+      const key = `psk_${crypto.randomUUID().replaceAll("-", "")}`;
+      const row = {
+        id: keys.length + 1,
+        name,
+        hint: key.slice(-4),
+        created_at: new Date().toISOString(),
+        last_used_at: null,
+      };
+      keys.push(row);
+      return later({ ...row, key });
+    },
+    revokeApiKey: async (id) => {
+      keys.splice(
+        keys.findIndex((k) => k.id === id),
+        1,
+      );
+      return later({ revoked: true });
+    },
+    conversations: () =>
+      later(
+        [...talks.values()].map(({ id, title, last_turn_at }) => ({ id, title, last_turn_at })),
+      ),
+    conversation: async (id) => {
+      const talk = talks.get(id);
+      if (!talk) throw new Error("No such conversation.");
+      return later(talk);
+    },
+    // A reply that searches, reads, and answers a word at a time.
+    sendTurn: async (id, turn, on) => {
+      if (!me.model_key_hint) throw new Error("Add your OpenRouter key in Settings first.");
+      const at = new Date().toISOString();
+      const talk = talks.get(id) ?? {
+        id,
+        title: turn.text.slice(0, 60),
+        last_turn_at: at,
+        turns: [],
+      };
+      talks.set(id, talk);
+      talk.last_turn_at = at;
+      talk.turns.push({
+        ...turn,
+        author: "person",
+        status: "done",
+        tool_calls: [],
+        started_at: at,
+      });
+      const asksPrayers = /prayed|prayers|kept/i.test(turn.text);
+      const calls: ToolCall[] = asksPrayers
+        ? [{ tool: "list_prayers", status: agent.agent_reads_prayers ? "done" : "failed" }]
+        : [
+            { tool: "search_scripture", status: "done" },
+            { tool: "read_passage", status: "done" },
+          ];
+      for (const call of calls) {
+        on.onToolStart?.(call.tool);
+        await later(null, replyMs);
+        on.onTool?.({ type: "tool", ...call });
+      }
+      const text =
+        asksPrayers && !agent.agent_reads_prayers
+          ? "Your prayers are private from me, so I can't see what you have prayed. You can let me read them in Settings, under Agents."
+          : "Psalm 131 is short and quiet: “I have calmed and quieted my soul, like a weaned child with its mother.”\n\nIt suits a tired evening. Would you like me to choose it for your lectio?";
+      let streamed = "";
+      for (const word of text.split(/(?<= )/)) {
+        await later(null, replyMs / 10);
+        streamed += word;
+        on.onText?.(word);
+      }
+      const reply: Turn = {
+        id: crypto.randomUUID(),
+        author: "agent",
+        text: streamed,
+        status: "done",
+        tool_calls: calls,
+        started_at: new Date().toISOString(),
+      };
+      talk.turns.push(reply);
+      return { type: "done", turn_id: reply.id, text: streamed };
+    },
   };
 }

@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
+    Computed,
     DateTime,
     Float,
     ForeignKey,
@@ -16,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from praystill.models import Base
@@ -39,13 +40,22 @@ class BibleVerse(Base):
     each, or the whole verse as one line of prose."""
 
     __tablename__ = "bible_verse"
-    __table_args__ = (UniqueConstraint("book_code", "chapter", "verse"),)
+    __table_args__ = (
+        UniqueConstraint("book_code", "chapter", "verse"),
+        Index("ix_bible_verse_search", "search", postgresql_using="gin"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     book_code: Mapped[str] = mapped_column(ForeignKey("bible_book.code"))
     chapter: Mapped[int] = mapped_column(Integer)
     verse: Mapped[int] = mapped_column(Integer)
     lines: Mapped[list[dict]] = mapped_column(JSONB)
+    # The words of ``lines`` for full-text search, kept by Postgres.
+    search: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed("jsonb_to_tsvector('english', lines, '[\"string\"]')", persisted=True),
+        deferred=True,
+    )
 
 
 class Passage(Base):

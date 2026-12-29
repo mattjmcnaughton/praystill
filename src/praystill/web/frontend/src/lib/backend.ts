@@ -1,5 +1,6 @@
 import type { Passage, Voice } from "../content";
 import type { BellName } from "../session/timeline";
+import { sendTurn } from "./agentStream";
 import { ApiError, apiFetch, apiWrite } from "./api";
 
 export type Book = { code: string; name: string; common_name: string; chapters: number };
@@ -52,6 +53,34 @@ export type Prayer = {
   completed: boolean;
 };
 
+export type AgentMode = "read_only" | "apply_directly";
+/** What agents may do: `agent_*` is the companion, `external_*` every outside agent. */
+export type AgentSettings = {
+  agent_mode: AgentMode;
+  external_agent_mode: AgentMode;
+  agent_reads_prayers: boolean;
+  external_reads_prayers: boolean;
+  model: string;
+};
+export type ApiKey = {
+  id: number;
+  name: string;
+  hint: string;
+  created_at: string;
+  last_used_at: string | null;
+};
+export type ConversationSummary = { id: string; title: string; last_turn_at: string };
+export type ToolCall = { tool: string; status: "done" | "failed" };
+export type Turn = {
+  id: string;
+  author: "person" | "agent";
+  text: string;
+  status: "running" | "done" | "failed";
+  tool_calls: ToolCall[];
+  started_at: string;
+};
+export type Conversation = ConversationSummary & { turns: Turn[] };
+
 /** Everything the app asks of the server. Storybook and tests pass a fake. */
 export type Backend = {
   me(): Promise<Me>;
@@ -72,6 +101,14 @@ export type Backend = {
   record(id: number): Promise<ServerPassage>;
   savePrayer(prayer: PrayerIn): Promise<Prayer>;
   prayers(): Promise<Prayer[]>;
+  agentSettings(): Promise<AgentSettings>;
+  setAgentSettings(change: Partial<Omit<AgentSettings, "model">>): Promise<AgentSettings>;
+  apiKeys(): Promise<ApiKey[]>;
+  createApiKey(name: string): Promise<ApiKey & { key: string }>;
+  revokeApiKey(id: number): Promise<unknown>;
+  conversations(): Promise<ConversationSummary[]>;
+  conversation(id: string): Promise<Conversation>;
+  sendTurn: typeof sendTurn;
 };
 
 /** The server's message for a refused request, such as "Add your OpenRouter key". */
@@ -98,6 +135,15 @@ export const server: Backend = {
   record: (id) => explained(apiWrite(`/api/passages/${id}/recording`, { method: "POST" })),
   savePrayer: (prayer) => explained(apiWrite("/api/prayers", { method: "POST", body: prayer })),
   prayers: () => apiFetch("/api/prayers", { cache: "no-store" }),
+  agentSettings: () => apiFetch("/api/agent-settings", { cache: "no-store" }),
+  setAgentSettings: (change) =>
+    explained(apiWrite("/api/agent-settings", { method: "PUT", body: change })),
+  apiKeys: () => apiFetch("/api/api-keys", { cache: "no-store" }),
+  createApiKey: (name) => explained(apiWrite("/api/api-keys", { method: "POST", body: { name } })),
+  revokeApiKey: (id) => explained(apiWrite(`/api/api-keys/${id}`, { method: "DELETE" })),
+  conversations: () => apiFetch("/api/conversations", { cache: "no-store" }),
+  conversation: (id) => apiFetch(`/api/conversations/${id}`, { cache: "no-store" }),
+  sendTurn,
 };
 
 /** A recorded passage as the prayer plays it: phrases placed in its one file. */

@@ -6,8 +6,10 @@ from fastapi import FastAPI
 
 from praystill.config import Settings, settings
 from praystill.logging import configure_logging
+from praystill.mcp import LazyMCP, MountMCP
 from praystill.oidc import OIDCProvider
-from praystill.routers import auth, health, prayer
+from praystill.routers import agent, auth, health, prayer
+from praystill.services import conversation
 from praystill.services.openrouter import OpenRouter
 from praystill.web.serve import mount_frontend
 
@@ -16,7 +18,11 @@ from praystill.web.serve import mount_frontend
 async def lifespan(app: FastAPI):
     """Application lifespan handler."""
     configure_logging()
-    yield
+    async with app.state.mcp.serving():
+        try:
+            yield
+        finally:
+            await conversation.shutdown()
 
 
 def create_app(
@@ -43,6 +49,9 @@ def create_app(
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(prayer.router)
+    app.include_router(agent.router)
+    app.state.mcp = LazyMCP(lambda: app.state.settings, lambda: app.state.openrouter)
+    app.add_middleware(MountMCP, mcp=app.state.mcp)
 
     # Mount frontend static files (only serves if dist/ exists)
     mount_frontend(app)
