@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { passages } from "../content";
 import {
   type Settings,
+  cueAt,
   examen,
   examenAtOwnPace,
   layOut,
@@ -37,6 +38,14 @@ describe("layOut", () => {
     expect(order("say")).toEqual(["still", "thanks", "walk", "talk", "ahead", "night"]);
     expect(total).toBeGreaterThan(20);
     expect(total).toBeLessThan(90);
+  });
+
+  it("counts a seek the browser rounded down as the step it was sent to", () => {
+    const timeline = layOut(examenAtOwnPace(), at(5));
+    for (const step of ["thanks", "walk", "talk", "ahead"]) {
+      const cue = timeline.cues.find((c) => c.step === step);
+      expect(cueAt(timeline, (cue?.start ?? 0) - 1e-6).step).toBe(step);
+    }
   });
 
   it("reads the same recording more slowly each time", () => {

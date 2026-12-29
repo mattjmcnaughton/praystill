@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { silent, stitch } from "./sound";
-import type { BellName, Placed, Timeline } from "./timeline";
+import { type BellName, type Placed, type Timeline, cueAt } from "./timeline";
 
 export type Now = { cue: Placed; into: number; through: number };
 
@@ -62,7 +62,7 @@ export function usePlayer(onEnd: () => void) {
 
   let now: Now | null = null;
   if (timeline) {
-    const cue = timeline.cues.findLast((c) => c.start <= time) ?? timeline.cues[0];
+    const cue = cueAt(timeline, time);
     now = { cue, into: time - cue.start, through: time / timeline.total };
   }
   return { now, timeline, paused, start, stop, pause, seek };

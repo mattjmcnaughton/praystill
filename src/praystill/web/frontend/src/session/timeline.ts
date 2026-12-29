@@ -164,5 +164,12 @@ export function layOut(cues: Cue[], settings: Settings, short = false): Timeline
   return { cues: placed, sounds, total: t };
 }
 
+/**
+ * The cue playing at `time`. A browser rounds a seek down by a microsecond or so, which must
+ * still count as the cue it was sent to, not the end of the one before.
+ */
+export const cueAt = (t: Timeline, time: number) =>
+  t.cues.findLast((c) => c.start <= time + 0.01) ?? t.cues[0];
+
 export const silenceIn = (t: Timeline) =>
   t.cues.reduce((sum, c) => sum + (c.kind === "silence" ? c.dur : 0), 0);
