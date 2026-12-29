@@ -1,4 +1,4 @@
-import { type Voice, passages } from "../content";
+import { type Voice, passages, starters } from "../content";
 import type {
   AgentSettings,
   ApiKey,
@@ -108,7 +108,14 @@ export function fakeBackend({
           .filter((p, i) => i < 2 || p.ready),
       ),
     passage: (id) => later(asServer(id - 1, me.voice)),
-    choose: () => later(asServer(passages.length - 1, me.voice)),
+    // The sample with these verses, or the last one for any others.
+    choose: ({ book, chapter, first }) => {
+      const ref = starters
+        .flatMap((g) => g.passages)
+        .find((s) => s.book === book && s.chapter === chapter && s.first === first)?.ref;
+      const i = passages.findIndex((p) => p.ref === ref);
+      return later(asServer(i < 0 ? passages.length - 1 : i, me.voice));
+    },
     record: async (id) => {
       if (!me.model_key_hint) throw new Error("Add your OpenRouter key in Settings.");
       await later(null, recordMs);
@@ -194,6 +201,15 @@ export function fakeBackend({
         : [
             { tool: "search_scripture", status: "done" },
             { tool: "read_passage", status: "done" },
+            ...(/choose/i.test(turn.text)
+              ? [
+                  {
+                    tool: "choose_passage",
+                    status: "done" as const,
+                    passage: { id: 3, reference: passages[2].ref },
+                  },
+                ]
+              : []),
           ];
       for (const call of calls) {
         on.onToolStart?.(call.tool);

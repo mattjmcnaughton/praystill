@@ -52,11 +52,19 @@ const earlier: Conversation = {
     {
       id: "0b8e7a10-5c1d-4f2a-8e6b-9d3c2a1f0e04",
       author: "agent",
-      text: "Done. Philippians 4:4–7 is chosen and recorded in the woman's voice. It is waiting under Lectio divina.",
+      text: "Done. Philippians 4:4–7 is chosen and recorded in the woman's voice.",
       status: "done",
       tool_calls: [
-        { tool: "choose_passage", status: "done" },
-        { tool: "record_passage", status: "done" },
+        {
+          tool: "choose_passage",
+          status: "done",
+          passage: { id: 41, reference: "Philippians 4:4–7" },
+        },
+        {
+          tool: "record_passage",
+          status: "done",
+          passage: { id: 41, reference: "Philippians 4:4–7" },
+        },
       ],
       started_at: "2026-12-20T21:04:01Z",
     },
@@ -74,6 +82,7 @@ function Live({ withEarlier, noKey }: { withEarlier?: boolean; noKey?: boolean }
     <Companion
       backend={backend}
       me={{ ...me, model_key_hint: noKey ? null : "4c2e" }}
+      onPray={() => {}}
       onAgents={() => setAgents(true)}
     />
   );

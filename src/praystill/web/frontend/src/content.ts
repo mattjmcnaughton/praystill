@@ -1,5 +1,6 @@
 import guideData from "./assets/guide.json";
 import passageData from "./assets/passages.json";
+import starters from "./assets/starters.json";
 
 /** `at` and `dur` are where the phrase sits in the passage's one recording, in seconds. */
 export type Phrase = { text: string; indent: boolean; at: number; dur: number };
@@ -13,6 +14,8 @@ export type GuideLines = Record<keyof typeof guideData.male, Line>;
 
 /** Sample passages, recorded once for Storybook and tests. */
 export const passages: Passage[] = passageData.map((p) => ({ ...p, clip: `samples/${p.id}` }));
+/** Well-known passages everyone is offered. Each is recorded once in each voice, like any other. */
+export { starters };
 export const guides: Record<Voice, GuideLines> = guideData;
 /** What the guide says. The words are the same in either voice. */
 export const guide = guides.male;
@@ -37,6 +40,8 @@ export const examenSteps = [
   { id: "talk", title: "Talk to God" },
   { id: "ahead", title: "Look toward tomorrow" },
 ] as const;
+
+export type ExamenStep = (typeof examenSteps)[number]["id"];
 
 export const clock = (hour: number) => {
   const m = Math.round(hour * 4) * 15;

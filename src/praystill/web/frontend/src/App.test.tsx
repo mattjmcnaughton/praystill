@@ -24,7 +24,8 @@ describe("choosing a lectio passage", () => {
   it("records a passage new to your voice once, then lets you begin", async () => {
     renderApp();
     await press(/^Lectio divina/);
-    await press(/^Matthew 11:28–30 new voice/);
+    await press(/^Words of Jesus/);
+    await press(/^Rest for the weary/);
 
     expect(await screen.findByText(/costs about \d+¢ from your OpenRouter key/)).toBeVisible();
     await press("Record this passage");
@@ -33,15 +34,17 @@ describe("choosing a lectio passage", () => {
     ).toBeDisabled();
     expect(await screen.findByRole("button", { name: "Begin" })).toBeEnabled();
 
-    // It is saved for you now.
+    // It is saved for you now, and Back returns to the collection it came from.
     await press("Back");
-    expect(await screen.findByRole("button", { name: /^Matthew 11:28–30 saved/ })).toBeVisible();
+    await press(/^Rest for the weary/);
+    expect(await screen.findByRole("button", { name: "Begin" })).toBeEnabled();
   });
 
   it("sends someone without a key to Settings and back to their passage", async () => {
     renderApp(fakeBackend({ keyHint: null }));
     await press(/^Lectio divina/);
-    await press(/^Matthew 11:28–30/);
+    await press(/^Words of Jesus/);
+    await press(/^Rest for the weary/);
     await press("Add your OpenRouter key");
     expect(await screen.findByLabelText("OpenRouter key")).toBeVisible();
 
@@ -72,6 +75,17 @@ describe("the companion", () => {
     await press("Something short for tonight");
     expect(await screen.findByText(/Psalm 131 is short and quiet/)).toBeVisible();
     expect(screen.getByText("Read a passage")).toBeVisible();
+  });
+
+  it("opens a passage it chose, ready to pray", async () => {
+    renderApp(fakeBackend({ replyMs: 10 }));
+    await press("Companion");
+    await send("Choose something short");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pray Psalm 131" }, { timeout: 3000 }),
+    );
+    expect(await screen.findByRole("heading", { name: "Psalm 131" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Record this passage" })).toBeEnabled();
   });
 
   it("keeps a refused message to send again, and opens no conversation", async () => {

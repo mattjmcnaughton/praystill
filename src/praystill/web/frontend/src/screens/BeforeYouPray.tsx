@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Screen } from "../Wall";
-import type { Passage, Voice } from "../content";
+import { type Passage, type Voice, starters } from "../content";
 import type { Backend, ServerPassage } from "../lib/backend";
 import {
   type BellName,
@@ -16,28 +16,77 @@ import {
 } from "../session/timeline";
 import { Bar, BarButton, Button, Choice, Heading, Note, Row, Select, Top } from "../ui";
 
-/** Passages already recorded, newest first, and a way to choose any other. */
+const offered = new Set(starters.flatMap((g) => g.passages.map((p) => p.ref)));
+
+/**
+ * Collections of well-known passages, others already recorded, and a way to choose any verses.
+ * `group` is the collection that is open.
+ */
 export function ChoosePassage({
   backend,
+  group = null,
+  onGroup,
   onChoose,
+  onChosen,
   onOther,
   onBack,
 }: {
   backend: Backend;
+  group?: string | null;
+  onGroup?: (name: string | null) => void;
   onChoose?: (id: number) => void;
+  onChosen?: (p: ServerPassage) => void;
   onOther?: () => void;
   onBack?: () => void;
 }) {
   const list = useQuery({ queryKey: ["passages"], queryFn: backend.passages });
+  const choose = useMutation({ mutationFn: backend.choose, onSuccess: onChosen });
+  const others = list.data?.filter((p) => !offered.has(p.reference)) ?? [];
+  const open = starters.find((g) => g.name === group);
+  // Long lists scroll, and fade at the foot to show there is more.
+  const scroll =
+    "-mx-8 max-h-[66dvh] min-h-0 overflow-y-auto px-8 pb-8 [mask-image:linear-gradient(#000_calc(100%-2rem),transparent)] wide:mx-0 wide:px-0";
+
+  if (open)
+    return (
+      <Screen light={{ hour: 7.4 }}>
+        <Top left="Lectio divina" />
+        <Heading>{open.name}</Heading>
+        <div className="space min-h-6 flex-1" />
+        <div key={open.name} className={scroll}>
+          {open.passages.map(({ title, ref, ...verses }) => (
+            <Row
+              key={ref}
+              title={title}
+              note={ref}
+              onClick={() => !choose.isPending && choose.mutate(verses)}
+            />
+          ))}
+        </div>
+        {choose.isError && <Note alert>{choose.error.message}</Note>}
+        <Bar>
+          <BarButton onClick={() => onGroup?.(null)}>Back</BarButton>
+        </Bar>
+      </Screen>
+    );
+
   return (
     <Screen light={{ hour: 7.4 }}>
       <Top left="Lectio divina" />
       <Heading>Choose a passage</Heading>
       <div className="space flex-1" />
-      <div className="-mx-8 max-h-[52dvh] overflow-y-auto px-8 wide:mx-0 wide:px-0">
-        {list.isPending && <Note>Finding passages…</Note>}
-        {list.isError && <Note alert>The passages could not be loaded.</Note>}
-        {list.data?.map((p) => (
+      {list.isError && <Note alert>The passages already recorded could not be loaded.</Note>}
+      <div className={scroll}>
+        {starters.map((g) => (
+          <Row
+            key={g.name}
+            title={g.name}
+            note={`${g.passages.length} passages`}
+            onClick={() => onGroup?.(g.name)}
+          />
+        ))}
+        <Row title="Another passage" note="any verses" onClick={onOther} />
+        {others.map((p) => (
           <Row
             key={p.id}
             title={p.reference}
@@ -46,7 +95,6 @@ export function ChoosePassage({
           />
         ))}
       </div>
-      <Row title="Another passage" note="any verses" onClick={onOther} />
       <Bar>
         <BarButton onClick={onBack}>Back</BarButton>
       </Bar>
@@ -364,21 +412,25 @@ export const examenLengths = [5, 10, 15];
 
 export function SetUpExamen({
   pace,
+  stretches = false,
   settings,
   voice = "female",
   starting = false,
   error,
   onPace,
+  onStretches,
   onChange,
   onBegin,
   onBack,
 }: {
   pace: Pace;
+  stretches?: boolean;
   settings: Settings;
   voice?: Voice;
   starting?: boolean;
   error?: string | null;
   onPace?: (p: Pace) => void;
+  onStretches?: (on: boolean) => void;
   onChange?: (s: Settings) => void;
   onBegin?: () => void;
   onBack?: () => void;
@@ -395,7 +447,7 @@ export function SetUpExamen({
       <div className="space flex-1" />
       {pace === "guided" && (
         <Settle
-          cues={examen(voice)}
+          cues={examen(voice, stretches)}
           settings={settings}
           lengths={examenLengths}
           onChange={onChange}
@@ -417,6 +469,15 @@ export function SetUpExamen({
         ]}
         value={pace}
         onChange={onPace}
+      />
+      <Choice
+        label="Body"
+        options={[
+          ["still", "at rest"],
+          ["stretch", "gentle stretches"],
+        ]}
+        value={stretches ? "stretch" : "still"}
+        onChange={(body) => onStretches?.(body === "stretch")}
       />
       {error && <Note alert>{error}</Note>}
       <div className="mt-3">

@@ -9,8 +9,9 @@
 // - an `ApiError` before the stream starts: nothing ran, such as a reply
 //   already on its way.
 import { ApiError, csrfToken, readSession } from "./api";
+import type { ToolCall } from "./backend";
 
-export type ToolEvent = { type: "tool"; tool: string; status: "done" | "failed" };
+export type ToolEvent = { type: "tool" } & ToolCall;
 export type DoneEvent = { type: "done"; turn_id: string; text: string };
 export type ErrorEvent = { type: "error"; message: string; text: string };
 type StreamEvent =

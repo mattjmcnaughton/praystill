@@ -39,10 +39,27 @@ function Word() {
 function BeforeExamen({ first }: { first: Pace }) {
   const [settings, setSettings] = useState(usual);
   const [pace, setPace] = useState(first);
-  return <SetUpExamen pace={pace} onPace={setPace} settings={settings} onChange={setSettings} />;
+  const [stretches, setStretches] = useState(false);
+  return (
+    <SetUpExamen
+      pace={pace}
+      onPace={setPace}
+      stretches={stretches}
+      onStretches={setStretches}
+      settings={settings}
+      onChange={setSettings}
+    />
+  );
 }
 
-export const ChooseAPassage: Story = { render: () => <ChoosePassage backend={fakeBackend()} /> };
+function Choosing({ first = null as string | null }) {
+  const [backend] = useState(fakeBackend);
+  const [group, setGroup] = useState(first);
+  return <ChoosePassage backend={backend} group={group} onGroup={setGroup} />;
+}
+export const ChooseAPassage: Story = { render: () => <Choosing /> };
+/** One collection of the well-known passages everyone is offered. */
+export const Parables: Story = { render: () => <Choosing first="Parables of Jesus" /> };
 /** Any verses of the Bible, up to twelve. */
 export const ChooseVerses: Story = { render: () => <PickVerses backend={fakeBackend()} /> };
 export const LectioSaved: Story = { render: () => <Lectio /> };

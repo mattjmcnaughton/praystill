@@ -22,4 +22,7 @@ export const GuidedWalk: Story = {
   args: { step: "walk", pace: "guided", part: "midday", hour: 12.5 },
 };
 export const GuidedPaused: Story = { args: { step: "thanks", pace: "guided", paused: true } };
+/** With gentle stretches on, each step opens with one before its question is read. */
+export const Stretch: Story = { args: { step: "still", pace: "guided", moving: true } };
+export const StretchAtOwnPace: Story = { args: { step: "walk", moving: true } };
 export const Night: Story = { args: { step: "ahead" }, render: () => <GoodNight marks={marks} /> };

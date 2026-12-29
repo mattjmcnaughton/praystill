@@ -40,6 +40,22 @@ describe("layOut", () => {
     expect(total).toBeLessThan(90);
   });
 
+  it("opens each examen step with its stretch, inside the chosen length", () => {
+    const steps = ["still", "thanks", "walk", "talk", "ahead"];
+    for (const voice of ["female", "male"] as const) {
+      const guided = layOut(examen(voice, true), at(5));
+      const own = layOut(examenAtOwnPace(voice, true), at(5));
+      expect(guided.total).toBeCloseTo(300);
+      expect(guided.cues.every((c) => c.dur > 0)).toBe(true);
+      for (const { cues } of [guided, own]) {
+        for (const step of steps) {
+          const spoken = cues.filter((c) => c.step === step && c.kind === "say");
+          expect(spoken.map((c) => !!c.move)).toEqual([true, false]);
+        }
+      }
+    }
+  });
+
   it("counts a seek the browser rounded down as the step it was sent to", () => {
     const timeline = layOut(examenAtOwnPace(), at(5));
     for (const step of ["thanks", "walk", "talk", "ahead"]) {

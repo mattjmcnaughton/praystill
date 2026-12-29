@@ -31,10 +31,11 @@ const STARTERS = [
   "Choose a psalm for tonight",
 ];
 
+type LiveCall = Omit<ToolCall, "status"> & { status: ToolCall["status"] | "running" };
 /** The reply as it arrives: its tools so far, and its words. */
 type Pending = {
   text: string;
-  tools: { tool: string; status: ToolCall["status"] | "running" }[];
+  tools: LiveCall[];
   reply: string;
 };
 
@@ -45,12 +46,15 @@ type Pending = {
 export function Companion({
   backend,
   me,
+  onPray,
   onBack,
   onAgents,
   onSettings,
 }: {
   backend: Backend;
   me?: Me;
+  /** Opens a passage the companion chose, ready to pray. */
+  onPray?: (passageId: number) => void;
   onBack?: () => void;
   /** Where the companion's mode and the privacy of prayers are set. */
   onAgents?: () => void;
@@ -100,12 +104,12 @@ export function Companion({
         {
           onToolStart: (tool) =>
             change((p) => ({ ...p, tools: [...p.tools, { tool, status: "running" }] })),
-          onTool: ({ tool, status }) =>
+          onTool: ({ tool, status, passage }) =>
             change((p) => {
               const i = p.tools.findIndex((t) => t.tool === tool && t.status === "running");
               const tools = [...p.tools];
-              if (i >= 0) tools[i] = { tool, status };
-              else tools.push({ tool, status });
+              if (i >= 0) tools[i] = { tool, status, passage };
+              else tools.push({ tool, status, passage });
               return { ...p, tools };
             }),
           onText: (delta) => change((p) => ({ ...p, reply: p.reply + delta })),
@@ -197,7 +201,7 @@ export function Companion({
             {talk.isPending && !pending && <Note>Loading…</Note>}
             {talk.isError && !pending && <Note alert>This conversation could not be loaded.</Note>}
             {turns.map((t) => (
-              <TurnItem key={t.id} turn={t} />
+              <TurnItem key={t.id} turn={t} onPray={onPray} />
             ))}
             {pending && (
               <>
@@ -278,10 +282,10 @@ export function Companion({
 
 function TurnItem({
   turn,
+  onPray,
 }: {
-  turn: Pick<Turn, "author" | "text" | "status"> & {
-    tool_calls: { tool: string; status: ToolCall["status"] | "running" }[];
-  };
+  turn: Pick<Turn, "author" | "text" | "status"> & { tool_calls: LiveCall[] };
+  onPray?: (passageId: number) => void;
 }) {
   if (turn.author === "person")
     return (
@@ -289,6 +293,10 @@ function TurnItem({
         {turn.text}
       </li>
     );
+  // A passage chosen and then recorded is one passage.
+  const chosen = new Map(
+    turn.tool_calls.flatMap(({ passage: p }) => (p ? [[p.id, p.reference] as const] : [])),
+  );
   const waiting = turn.status === "running" && !turn.text && turn.tool_calls.length === 0;
   return (
     <li>
@@ -302,6 +310,20 @@ function TurnItem({
       )}
       {waiting && <p className="text-[15px] text-dim">Thinking…</p>}
       {turn.text && <Reply text={turn.text} />}
+      {onPray && chosen.size > 0 && (
+        <div className="mt-4 border-b border-rule">
+          {[...chosen].map(([id, reference]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onPray(id)}
+              className="block min-h-[46px] w-full border-t border-rule py-3 text-left text-[19px] underline decoration-1 underline-offset-[6px]"
+            >
+              Pray {reference}
+            </button>
+          ))}
+        </div>
+      )}
       {turn.status === "failed" && (
         <p className="mt-1 text-[14px] text-dim">This reply did not finish.</p>
       )}

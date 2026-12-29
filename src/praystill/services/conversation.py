@@ -266,7 +266,7 @@ async def _run(
     from praystill.services.tools import mode_of, reads_prayers
 
     ctx = ToolContext(user_id, "agent", config, openrouter)
-    calls: list[dict[str, str]] = []
+    calls: list[dict[str, Any]] = []
     streamed = ""
 
     def wrap(name: str) -> Tool:
@@ -284,8 +284,12 @@ async def _run(
                 status = "done"
             except ToolRefusedError as refused:
                 result, status = refused.reply(), "failed"
-            calls.append({"tool": name, "status": status})
-            await reply.publish({"type": "tool", "tool": name, "status": status})
+            call: dict[str, Any] = {"tool": name, "status": status}
+            if status == "done" and name in ("choose_passage", "record_passage"):
+                # The screen offers to pray it.
+                call["passage"] = {k: result[k] for k in ("id", "reference")}
+            calls.append(call)
+            await reply.publish({"type": "tool", **call})
             return result
 
         return Tool.from_schema(

@@ -70,7 +70,12 @@ export type ApiKey = {
   last_used_at: string | null;
 };
 export type ConversationSummary = { id: string; title: string; last_turn_at: string };
-export type ToolCall = { tool: string; status: "done" | "failed" };
+export type ToolCall = {
+  tool: string;
+  status: "done" | "failed";
+  /** The passage it chose or recorded. */
+  passage?: { id: number; reference: string } | null;
+};
 export type Turn = {
   id: string;
   author: "person" | "agent";

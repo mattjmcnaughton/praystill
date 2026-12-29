@@ -300,8 +300,7 @@ _TOOLS = [
     CatalogTool(
         "choose_passage",
         "Make a passage of up to 12 verses ready to pray with lectio divina, or "
-        "find it if it exists. Costs nothing; it shows in the app under its "
-        "reference.",
+        "find it if it exists. Costs nothing.",
         "POST /api/passages",
         ChooseIn,
         _choose_passage,

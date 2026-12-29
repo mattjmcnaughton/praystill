@@ -176,9 +176,16 @@ class ConversationSummary(BaseModel):
     last_turn_at: datetime
 
 
+class ChosenPassage(BaseModel):
+    id: int
+    reference: str
+
+
 class ToolCallOut(BaseModel):
     tool: str
     status: str
+    # The passage it chose or recorded, for the person to pray.
+    passage: ChosenPassage | None = None
 
 
 class TurnOut(BaseModel):

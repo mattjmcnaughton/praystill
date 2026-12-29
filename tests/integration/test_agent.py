@@ -108,7 +108,7 @@ def test_a_reply_streams_its_tools_and_text_and_is_saved(author) -> None:
     assert saved["title"].startswith("Where is the river?")
     assert [t["author"] for t in saved["turns"]] == ["person", "agent"]
     assert saved["turns"][1]["tool_calls"] == [
-        {"tool": "search_scripture", "status": "done"}
+        {"tool": "search_scripture", "status": "done", "passage": None}
     ]
     assert [c["id"] for c in author.get("/api/conversations").json()] == [
         str(conversation)
@@ -125,6 +125,13 @@ def test_resending_a_message_returns_its_reply_without_running_again(author) -> 
     assert events(again.text)[-1] == events(first.text)[-1]
     turns = author.get(f"/api/conversations/{conversation}").json()["turns"]
     assert len(turns) == 2
+
+    # The chosen passage comes with the reply, live and saved, to pray it from there.
+    [live] = [e for e in events(first.text) if e["type"] == "tool"]
+    chosen = live["passage"]
+    assert chosen["reference"] == "Song 1:1"
+    assert turns[1]["tool_calls"][0]["passage"] == chosen
+    assert author.get(f"/api/passages/{chosen['id']}").status_code == 200
 
 
 def test_the_mode_and_privacy_choice_bind_the_companion(author) -> None:
