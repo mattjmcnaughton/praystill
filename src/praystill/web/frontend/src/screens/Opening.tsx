@@ -46,9 +46,11 @@ export function Opening({
               : "6:40 pm"
         }
       />
-      <p className="mt-[72px] max-w-[285px] text-[24px] font-light leading-[1.32]">{quote.text}</p>
+      <p className="mt-[72px] max-w-[285px] text-[24px] font-light leading-[1.32] wide:max-w-[720px] wide:text-[44px] wide:leading-[1.2]">
+        {quote.text}
+      </p>
       <p className="mt-3 text-[15px] text-dim">{quote.ref}</p>
-      <div className="flex-1" />
+      <div className="space flex-1" />
       {kept && (
         <p className="mb-5 text-[16px] leading-snug">
           <span className="block text-sm text-dim">Kept {keptWhen}</span>

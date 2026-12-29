@@ -1,13 +1,9 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { Phrase } from "./content";
 
-/** A phone on a wide window; the whole window on an actual phone. */
-export const Phone = ({ children }: { children: ReactNode }) => (
-  <div className="grid min-h-dvh place-items-center bg-[#e9e8e5] sm:py-6">
-    <div className="relative h-dvh w-full overflow-hidden sm:h-[min(844px,calc(100dvh-48px))] sm:min-h-[640px] sm:w-[390px] sm:rounded-[46px] sm:shadow-[0_0_0_1px_#0002]">
-      {children}
-    </div>
-  </div>
+/** The whole window. A short desktop window scrolls instead of crowding the wall. */
+export const Page = ({ children }: { children: ReactNode }) => (
+  <div className="relative h-dvh w-full overflow-hidden wide:min-h-[640px]">{children}</div>
 );
 
 export const Top = ({ left, right }: { left: string; right?: string }) => (
@@ -18,14 +14,14 @@ export const Top = ({ left, right }: { left: string; right?: string }) => (
 );
 
 export const Heading = ({ children }: { children: ReactNode }) => (
-  <h1 className="mt-7 text-balance text-[31px] font-light leading-[1.15] tracking-[-0.012em]">
+  <h1 className="mt-7 text-balance text-[31px] font-light leading-[1.15] tracking-[-0.012em] wide:mt-14 wide:max-w-[640px] wide:text-[52px] wide:leading-[1.08]">
     {children}
   </h1>
 );
 
 /** Something the guide says, set large on the wall. */
 export const Said = ({ children }: { children: ReactNode }) => (
-  <p className="mt-16 max-w-[290px] text-balance text-[27px] font-light leading-[1.28]">
+  <p className="mt-16 max-w-[290px] text-balance text-[27px] font-light leading-[1.28] wide:max-w-[680px] wide:text-[48px] wide:leading-[1.18]">
     {children}
   </p>
 );
@@ -39,7 +35,7 @@ export const Button = ({
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className="min-h-[52px] w-full rounded-[3px] border border-current text-[17px] disabled:border-rule disabled:text-dim"
+    className="min-h-[52px] w-full rounded-[3px] border border-current text-[17px] transition-colors enabled:hover:bg-ink/10 disabled:border-rule disabled:text-dim"
   >
     {children}
   </button>
@@ -54,7 +50,7 @@ export const BarButton = ({ children, onClick }: { children: ReactNode; onClick?
   <button
     type="button"
     onClick={onClick}
-    className="min-h-[52px] min-w-11 text-left text-[17px] last:[&:not(:first-child)]:text-right"
+    className="min-h-[52px] min-w-11 text-left text-[17px] underline-offset-[6px] hover:underline last:[&:not(:first-child)]:text-right"
   >
     {children}
   </button>
@@ -69,9 +65,11 @@ export function Row({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-baseline justify-between gap-3 border-t border-rule py-4 text-left"
+      className="group flex w-full items-baseline justify-between gap-3 border-t border-rule py-4 text-left"
     >
-      <span className="text-2xl font-light tracking-[-0.01em]">{title}</span>
+      <span className="text-2xl font-light tracking-[-0.01em] decoration-1 underline-offset-[6px] group-hover:underline">
+        {title}
+      </span>
       <span className="shrink-0 text-[15px] text-dim">{note}</span>
     </button>
   );
@@ -135,7 +133,7 @@ export function Choice<T extends string | number>({
           type="button"
           aria-pressed={v === value}
           onClick={() => onChange?.(v)}
-          className="mr-4 min-h-[46px] last:mr-0 min-w-6 text-left text-[16px] text-dim underline-offset-[6px] aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:underline aria-pressed:decoration-[1.5px]"
+          className="mr-4 min-h-[46px] last:mr-0 min-w-6 text-left text-[16px] text-dim underline-offset-[6px] hover:text-ink aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:underline aria-pressed:decoration-[1.5px]"
         >
           {text}
         </button>
@@ -144,17 +142,34 @@ export function Choice<T extends string | number>({
   );
 }
 
-/** The passage on the wall. `shown` reveals it phrase by phrase as it is read. */
+/**
+ * The passage on the wall. `shown` reveals it phrase by phrase as it is read. A long one
+ * scrolls, and `begun`, how many phrases have been read, keeps the reader's place in view.
+ */
 export function Passage({
   phrases,
   shown = phrases.length,
+  begun,
   kept,
   onKeep,
-}: { phrases: Phrase[]; shown?: number; kept?: number | null; onKeep?: (i: number) => void }) {
+}: {
+  phrases: Phrase[];
+  shown?: number;
+  begun?: number;
+  kept?: number | null;
+  onKeep?: (i: number) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (begun) box.current?.children[begun - 1]?.scrollIntoView({ block: "nearest" });
+  }, [begun]);
   return (
-    <div className="mt-11 text-[20px] leading-[1.42]">
+    <div
+      ref={box}
+      className="-mx-2 mt-11 min-h-0 overflow-y-auto scroll-smooth px-2 pb-8 [mask-image:linear-gradient(#000_calc(100%-2rem),transparent)] motion-reduce:scroll-auto text-[20px] leading-[1.42] wide:max-w-[720px] wide:text-[27px]"
+    >
       {phrases.map((p, i) => {
-        const look = `block text-left transition-opacity duration-700 motion-reduce:transition-none ${p.indent ? "pl-12" : "pl-7"} -indent-7 ${i < shown ? "" : "opacity-0"} ${kept === i ? "underline decoration-[1.5px] underline-offset-[6px]" : ""}`;
+        const look = `block scroll-mb-10 text-left transition-opacity duration-700 motion-reduce:transition-none ${onKeep ? "decoration-1 underline-offset-[6px] hover:underline" : ""} ${p.indent ? "pl-12" : "pl-7"} -indent-7 ${i < shown ? "" : "opacity-0"} ${kept === i ? "underline decoration-[1.5px] underline-offset-[6px]" : ""}`;
         return onKeep ? (
           <button
             key={p.text}

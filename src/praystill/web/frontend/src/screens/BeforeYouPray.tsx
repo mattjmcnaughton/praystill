@@ -33,8 +33,8 @@ export function ChoosePassage({
     <Screen light={{ hour: 7.4 }}>
       <Top left="Lectio divina" />
       <Heading>Choose a passage</Heading>
-      <div className="flex-1" />
-      <div className="-mx-8 max-h-[52dvh] overflow-y-auto px-8">
+      <div className="space flex-1" />
+      <div className="-mx-8 max-h-[52dvh] overflow-y-auto px-8 wide:mx-0 wide:px-0">
         {list.isPending && <Note>Finding passages…</Note>}
         {list.isError && <Note alert>The passages could not be loaded.</Note>}
         {list.data?.map((p) => (
@@ -95,7 +95,7 @@ export function PickVerses({
     <Screen light={{ hour: 7.5 }}>
       <Top left="Lectio divina" />
       <Heading>Choose verses</Heading>
-      <div className="mt-5 min-h-0 flex-1 overflow-y-auto text-[17px] leading-[1.45]">
+      <div className="mt-5 min-h-0 flex-1 overflow-y-auto text-[17px] leading-[1.45] wide:mt-8 wide:max-w-[min(620px,calc(100%-460px))] wide:text-[21px]">
         {verses.isError && <Note alert>This chapter could not be loaded.</Note>}
         {shown.map((v) => (
           <p key={v.verse} className="mb-2">
@@ -104,53 +104,55 @@ export function PickVerses({
           </p>
         ))}
       </div>
-      <div className="mt-3">
-        <Select
-          label="Book"
-          options={books.data?.map((b) => [b.code, b.common_name]) ?? [["PSA", "Psalms"]]}
-          value={book}
-          onChange={(b) => {
-            setBook(b);
-            setChapter(1);
-            setRange([1, 1]);
-          }}
-        />
-        <Select
-          label="Chapter"
-          options={numbers(1, chapters)}
-          value={chapter}
-          onChange={(c) => {
-            setChapter(c);
-            setRange([1, 1]);
-          }}
-        />
-        <Select
-          label="From verse"
-          options={numbers(1, count || 1)}
-          value={first}
-          disabled={!count}
-          onChange={(f) => setRange([f, Math.min(Math.max(f, last), f + MAX_VERSES - 1)])}
-        />
-        <Select
-          label="To verse"
-          options={numbers(first, Math.min(count || first, first + MAX_VERSES - 1))}
-          value={last}
-          disabled={!count}
-          onChange={(l) => setRange([first, l])}
-        />
+      <div className="side">
+        <div className="mt-3">
+          <Select
+            label="Book"
+            options={books.data?.map((b) => [b.code, b.common_name]) ?? [["PSA", "Psalms"]]}
+            value={book}
+            onChange={(b) => {
+              setBook(b);
+              setChapter(1);
+              setRange([1, 1]);
+            }}
+          />
+          <Select
+            label="Chapter"
+            options={numbers(1, chapters)}
+            value={chapter}
+            onChange={(c) => {
+              setChapter(c);
+              setRange([1, 1]);
+            }}
+          />
+          <Select
+            label="From verse"
+            options={numbers(1, count || 1)}
+            value={first}
+            disabled={!count}
+            onChange={(f) => setRange([f, Math.min(Math.max(f, last), f + MAX_VERSES - 1)])}
+          />
+          <Select
+            label="To verse"
+            options={numbers(first, Math.min(count || first, first + MAX_VERSES - 1))}
+            value={last}
+            disabled={!count}
+            onChange={(l) => setRange([first, l])}
+          />
+        </div>
+        {choose.isError && <Note alert>{choose.error.message}</Note>}
+        <div className="mt-3">
+          <Button
+            disabled={!shown.length || choose.isPending}
+            onClick={() => choose.mutate({ book, chapter, first, last })}
+          >
+            {choose.isPending ? "Opening…" : "Pray with these verses"}
+          </Button>
+        </div>
+        <Bar>
+          <BarButton onClick={onBack}>Back</BarButton>
+        </Bar>
       </div>
-      {choose.isError && <Note alert>{choose.error.message}</Note>}
-      <div className="mt-3">
-        <Button
-          disabled={!shown.length || choose.isPending}
-          onClick={() => choose.mutate({ book, chapter, first, last })}
-        >
-          {choose.isPending ? "Opening…" : "Pray with these verses"}
-        </Button>
-      </div>
-      <Bar>
-        <BarButton onClick={onBack}>Back</BarButton>
-      </Bar>
     </Screen>
   );
 }
@@ -267,10 +269,10 @@ export function SetUpLectio({
     <Screen light={{ hour: 7.6 }}>
       <Top left="Lectio divina" />
       <Heading>{passage?.ref ?? "…"}</Heading>
-      <p className="mt-3 max-w-[270px] text-[17px] leading-snug">
+      <p className="mt-3 max-w-[270px] text-[17px] leading-snug wide:mt-5 wide:max-w-[480px] wide:text-[21px]">
         Four readings, each with a different way to listen.
       </p>
-      <div className="flex-1" />
+      <div className="space flex-1" />
       {passage && (
         <Settle
           cues={lectio(passage, voice)}
@@ -334,8 +336,10 @@ export function SetUpWord({
   return (
     <Screen light={{ hour: 9 }}>
       <Top left="Contemplative prayer" />
-      <p className="mt-16 text-[52px] font-light leading-none tracking-[-0.02em]">{word}</p>
-      <div className="flex-1" />
+      <p className="mt-16 text-[52px] font-light leading-none tracking-[-0.02em] wide:text-[96px]">
+        {word}
+      </p>
+      <div className="space flex-1" />
       <Settle
         cues={oneWord(voice)}
         settings={settings}
@@ -383,12 +387,12 @@ export function SetUpExamen({
     <Screen light={{ hour: 18.2 }}>
       <Top left="Examen" />
       <Heading>Look back on the day with God</Heading>
-      <p className="mt-3 max-w-[290px] text-[17px] leading-snug">
+      <p className="mt-3 max-w-[290px] text-[17px] leading-snug wide:mt-5 wide:max-w-[480px] wide:text-[21px]">
         {pace === "guided"
           ? "The guide reads each of the five steps and moves on by itself. Close your eyes and listen."
           : "The guide reads each of the five steps, then waits. Move the light through your day and go on when you are ready."}
       </p>
-      <div className="flex-1" />
+      <div className="space flex-1" />
       {pace === "guided" && (
         <Settle
           cues={examen(voice)}

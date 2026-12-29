@@ -2,13 +2,13 @@ import "@fontsource-variable/libre-franklin";
 import "../src/index.css";
 import type { Decorator, Preview } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Phone } from "../src/ui";
+import { Page } from "../src/ui";
 
 const phone: Decorator = (Story) => (
   <QueryClientProvider client={new QueryClient()}>
-    <Phone>
+    <Page>
       <Story />
-    </Phone>
+    </Page>
   </QueryClientProvider>
 );
 

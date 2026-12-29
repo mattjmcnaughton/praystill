@@ -18,9 +18,11 @@ export function SignIn({
   return (
     <Screen light={{ hour: 7.2 }}>
       <Top left="Praystill" />
-      <p className="mt-[72px] max-w-[285px] text-[24px] font-light leading-[1.32]">{quote.text}</p>
+      <p className="mt-[72px] max-w-[285px] text-[24px] font-light leading-[1.32] wide:max-w-[720px] wide:text-[44px] wide:leading-[1.2]">
+        {quote.text}
+      </p>
       <p className="mt-3 text-[15px] text-dim">{quote.ref}</p>
-      <div className="flex-1" />
+      <div className="space flex-1" />
       {refused && (
         <Note alert>
           That account is not on the list yet. Ask whoever invited you to add your email address.

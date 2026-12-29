@@ -19,7 +19,7 @@ const TouchWall = ({ onRing, children }: { onRing?: () => void; children?: React
     type="button"
     onClick={onRing}
     aria-label="Ring the bell"
-    className="-mx-8 flex flex-1 items-start px-8 pt-16 text-left"
+    className="space mx-[calc(var(--pad)*-1)] flex flex-1 items-start px-[--pad] pt-16 text-left"
   >
     {children}
   </button>
@@ -52,15 +52,15 @@ export function Lectio({
   const light: Light = { through };
   let wall: ReactNode = null;
   let help = "";
+  const begun = cue.kind === "read" ? phrasesBegun(cue, into) : undefined;
 
   if (step === "Close") wall = kind === "say" && <Said>Amen.</Said>;
   else if (kind === "bell") wall = <Said>Be still.</Said>;
   else if (cue.kind === "say") wall = <Said>{cue.line.text}</Said>;
   else if (step === "Read") {
-    const shown = cue.kind === "read" ? phrasesBegun(cue, into) : undefined;
-    wall = <Passage phrases={passage.phrases} shown={shown} />;
+    wall = <Passage phrases={passage.phrases} shown={begun} begun={begun} />;
   } else if (step === "Meditate") {
-    wall = <Passage phrases={passage.phrases} kept={kept} onKeep={onKeep} />;
+    wall = <Passage phrases={passage.phrases} begun={begun} kept={kept} onKeep={onKeep} />;
     help = phrase ? "Stay with it." : "Touch the phrase that stays with you.";
   } else if (step === "Pray") {
     wall = phrase && <Said>{phrase}</Said>;
@@ -76,7 +76,7 @@ export function Lectio({
       ) : (
         <>
           {wall}
-          <div className="flex-1" />
+          <div className="space flex-1" />
         </>
       )}
       <p className="mb-3 min-h-6 text-[16px]" aria-live="polite">
@@ -112,7 +112,7 @@ export function Kept({
       ) : (
         <Said>{alone(passage.phrases[kept].text)}</Said>
       )}
-      <div className="flex-1" />
+      <div className="space flex-1" />
       {kept !== null && <p className="mb-4 text-[16px]">Carry this with you today.</p>}
       <Saved state={saved} />
       <Button onClick={onDone}>Done</Button>
@@ -143,7 +143,7 @@ export function OneWord({
       {resting ? (
         <TouchWall onRing={onRing}>
           <span
-            className={`text-[52px] font-light leading-none tracking-[-0.02em] transition-opacity duration-[3000ms] motion-reduce:transition-none ${showWord ? "" : "opacity-0"}`}
+            className={`text-[52px] font-light leading-none tracking-[-0.02em] wide:text-[96px] transition-opacity duration-[3000ms] motion-reduce:transition-none ${showWord ? "" : "opacity-0"}`}
           >
             {word}
           </span>
@@ -153,7 +153,7 @@ export function OneWord({
           <Said>
             {cue.kind === "say" ? cue.line.text : cue.step === "Begin" ? "Be still." : ""}
           </Said>
-          <div className="flex-1" />
+          <div className="space flex-1" />
         </>
       )}
       <p className="mb-3 min-h-6 text-[16px]" aria-live="polite">

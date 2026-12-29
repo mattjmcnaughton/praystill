@@ -37,7 +37,7 @@ export function SettingsScreen({
     <Screen light={{ hour: 11 }}>
       <Top left="Settings" right={me?.email} />
       <Heading>How you pray</Heading>
-      <div className="flex-1" />
+      <div className="space flex-1" />
 
       <Choice
         label="Reader"
@@ -126,7 +126,7 @@ export function History({ backend, onBack }: { backend: Backend; onBack?: () => 
     <Screen light={{ hour: 17 }}>
       <Top left="Your prayers" />
       <Heading>What you have prayed</Heading>
-      <div className="-mx-8 mt-6 min-h-0 flex-1 overflow-y-auto px-8">
+      <div className="space -mx-8 mt-6 min-h-0 flex-1 overflow-y-auto px-8 wide:mx-0 wide:max-w-[640px] wide:px-0">
         {prayers.isPending && <Note>Loading…</Note>}
         {prayers.isError && <Note alert>Your prayers could not be loaded.</Note>}
         {prayers.data?.length === 0 && <Note>Nothing yet. Your prayers will be kept here.</Note>}

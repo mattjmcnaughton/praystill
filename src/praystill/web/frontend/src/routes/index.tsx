@@ -4,7 +4,7 @@ import { App } from "../App";
 import { ApiError, readSession } from "../lib/api";
 import { server } from "../lib/backend";
 import { SignIn } from "../screens/SignIn";
-import { Phone } from "../ui";
+import { Page } from "../ui";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -15,7 +15,7 @@ function Index() {
   const session = useQuery({ queryKey: ["session"], queryFn: readSession, retry: false });
   const signedOut = session.error instanceof ApiError && session.error.status === 401;
   return (
-    <Phone>
+    <Page>
       {session.isSuccess ? (
         <App
           backend={server}
@@ -30,6 +30,6 @@ function Index() {
           onSignIn={() => location.assign("/api/auth/login")}
         />
       ) : null}
-    </Phone>
+    </Page>
   );
 }

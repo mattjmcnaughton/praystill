@@ -3,17 +3,21 @@ import { expect, test } from "@playwright/test";
 import passages from "../../src/assets/passages.json" with { type: "json" };
 
 const sample = passages[0];
+// Long enough to be taller than the wall.
+const phrases = [1, 2, 3].flatMap((n) =>
+  sample.phrases.map((p) => ({ ...p, text: `${n} ${p.text}` })),
+);
 const recorded = {
   id: 1,
   reference: sample.ref,
-  phrases: sample.phrases.map(({ text, indent }) => ({ text, indent })),
+  phrases: phrases.map(({ text, indent }) => ({ text, indent })),
   recording: {
     id: 1,
     voice: "male",
     status: "ready",
     audio_url: "/api/recordings/1.mp3",
     duration: null,
-    phrase_times: sample.phrases.map(({ at, dur }) => ({ at, dur })),
+    phrase_times: phrases.map(({ at, dur }) => ({ at, dur })),
   },
 };
 
@@ -56,6 +60,10 @@ test("a lectio of a recorded passage plays from the opening screen", async ({ pa
 
   // The whole prayer is stitched into one audio file and played, not run on timers.
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible({ timeout: 30_000 });
+
+  // A passage taller than the wall scrolls. It must not push the controls off the screen.
+  await expect(page.getByText(phrases[phrases.length - 1].text)).toBeAttached({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Pause" })).toBeInViewport();
 });
 
 test("an examen at your own pace waits at each step, then is saved", async ({ page }) => {

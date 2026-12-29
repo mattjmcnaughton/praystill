@@ -7,10 +7,33 @@
     --ink: #191713;
     --dim: #3b3832;
     --rule: rgb(25 23 19 / 0.26);
-    @apply absolute inset-0 isolate flex flex-col px-8 pb-8 pt-14 font-sans text-base text-ink;
+    --pad: 2rem;
+    @apply absolute inset-0 isolate flex flex-col px-[--pad] pb-8 pt-14 font-sans text-base text-ink;
     /* Full screen from the home screen: clear the clock and the home indicator. */
     padding-top: max(3.5rem, calc(env(safe-area-inset-top) + 1.25rem));
     padding-bottom: max(2rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+  }
+  /* On a wide window the words stay at the upper left, and everything after the space
+     between (`.space`) becomes a column at the lower right. */
+  @media (min-width: 700px) {
+    .screen {
+      --pad: clamp(3rem, 5.5vw, 6rem);
+      padding-top: 3.25rem;
+      padding-bottom: 2.5rem;
+    }
+    .screen .space ~ *,
+    .screen .side {
+      width: 400px;
+      align-self: flex-end;
+    }
+    .screen .space ~ .full {
+      width: 100%;
+    }
+    .screen .side {
+      position: absolute;
+      right: var(--pad);
+      bottom: 2.5rem;
+    }
   }
   .screen.late {
     --ink: #ece7dd;
@@ -24,7 +47,7 @@
   }
 
   /* The wall is one photographed plaster surface in two exposures. The window masks the sunlit one.
-     Positions are in units of a 340-wide wall, so the light scales with the phone. */
+     The window is drawn in units of --u. It crosses the wall's width, and falls in units of --v. */
   .wall {
     container-type: size;
     background: #b7b4ab;
@@ -39,20 +62,47 @@
     background-image: url("./assets/wall-shade.webp");
     filter: brightness(var(--ambient));
   }
+  .wall > i {
+    --u: calc(100cqw / 340);
+    --v: var(--u);
+    --left: calc((var(--x) + 40) * 100cqw / 340 - 160 * var(--u));
+    --top: calc((var(--y) + 150) * var(--v) - 150 * var(--u));
+  }
   .wall .sun,
   .wall .glow {
     background-image: url("./assets/wall-sun.webp");
     filter: var(--tint);
     opacity: var(--power);
-    -webkit-mask: var(--window) calc(var(--x) * 100cqw / 340) calc(var(--y) * 100cqw / 340) / 100cqw
-      calc(100cqw * 720 / 340) no-repeat;
-    mask: var(--window) calc(var(--x) * 100cqw / 340) calc(var(--y) * 100cqw / 340) / 100cqw
-      calc(100cqw * 720 / 340) no-repeat;
+    -webkit-mask: var(--window) var(--left) var(--top) / calc(460 * var(--u)) calc(720 * var(--u))
+      no-repeat;
+    mask: var(--window) var(--left) var(--top) / calc(460 * var(--u)) calc(720 * var(--u)) no-repeat;
   }
   .wall .glow {
     -webkit-mask-image: var(--spill);
     mask-image: var(--spill);
     opacity: calc(var(--power) * 0.2);
+  }
+  @media (min-width: 700px) {
+    .wall > i {
+      --u: calc(100cqh / 520);
+      --v: calc(100cqh / 736);
+      /* From one margin to the other, so the examen's hour handle is always in the light. */
+      --left: calc(
+        var(--pad) +
+        (var(--x) + 34) /
+        196 *
+        (100cqw - 2 * var(--pad) - 131 * var(--u)) -
+        160 *
+        var(--u)
+      );
+    }
+    .wall .shade {
+      background-image: url("./assets/wall-shade-wide.webp");
+    }
+    .wall .sun,
+    .wall .glow {
+      background-image: url("./assets/wall-sun-wide.webp");
+    }
   }
   .wall .dusk {
     background: #1b2440;

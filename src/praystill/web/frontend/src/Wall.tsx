@@ -17,7 +17,7 @@ function windowMask(blur: number, grow: number) {
       const [a, b] = [(left - x0) * slope, (right - x0) * slope];
       d += `M${left} ${top + a}L${right} ${top + b}L${right} ${bottom + b}L${left} ${bottom + a}Z`;
     }
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='340' height='720' viewBox='0 0 340 720'><filter id='b' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='${blur}'/></filter><path d='${d}' fill='white' filter='url(#b)'/></svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='460' height='720' viewBox='-120 0 460 720'><filter id='b' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='${blur}'/></filter><path d='${d}' fill='white' filter='url(#b)'/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 const WINDOW = windowMask(2.2, 0);

@@ -49,15 +49,20 @@ export function Examen({
     <Screen light={{ hour: light }}>
       <Top left="Examen" right={`${i + 1} of 5`} />
       <Heading>{examenSteps[i].title}</Heading>
-      <p className="mt-3 max-w-[280px] text-[19px] leading-[1.4]">{guide[`examen-${step}`].text}</p>
+      <p className="mt-3 max-w-[280px] text-[19px] leading-[1.4] wide:mt-5 wide:max-w-[520px] wide:text-[23px]">
+        {guide[`examen-${step}`].text}
+      </p>
       {part && (
-        <p className="mt-8 text-balance text-[27px] font-light leading-[1.28]" aria-live="polite">
+        <p
+          className="mt-8 text-balance text-[27px] font-light leading-[1.28] wide:mt-12 wide:text-[40px]"
+          aria-live="polite"
+        >
           {guide[part].text}
         </p>
       )}
-      <div className="flex-1" />
+      <div className="space flex-1" />
       {own && step === "walk" && (
-        <div className="mb-3">
+        <div className="full mb-3">
           <div className="flex justify-between text-[17px]">
             <span>Move the light back</span>
             <output>{clock(hour)}</output>
@@ -82,9 +87,11 @@ export function Examen({
               onChange={(e) => onHour?.(+e.target.value)}
             />
           </div>
-          <Button onClick={onMark}>
-            {marks.includes(hour) ? "Remove this mark" : "Mark this moment"}
-          </Button>
+          <div className="wide:ml-auto wide:mt-4 wide:w-[400px]">
+            <Button onClick={onMark}>
+              {marks.includes(hour) ? "Remove this mark" : "Mark this moment"}
+            </Button>
+          </div>
         </div>
       )}
       {own && step === "talk" && marks.length > 0 && (
@@ -130,10 +137,10 @@ export function GoodNight({
     <Screen light={{ hour: 21.3 }}>
       <Top left={`${now?.toLocaleDateString("en-US", { weekday: "long" }) ?? "Monday"} night`} />
       <Heading>Good night</Heading>
-      <p className="mt-3 max-w-[280px] text-[19px] leading-[1.4]">
+      <p className="mt-3 max-w-[280px] text-[19px] leading-[1.4] wide:mt-5 wide:max-w-[520px] wide:text-[23px]">
         {marks.length ? `You marked ${list(marks.map(clock))}.` : "You kept the day in silence."}
       </p>
-      <div className="flex-1" />
+      <div className="space flex-1" />
       <Saved state={saved} />
       <Button onClick={onDone}>Done</Button>
     </Screen>
