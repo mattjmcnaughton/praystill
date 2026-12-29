@@ -38,6 +38,8 @@ export const examenSteps = [
   { id: "ahead", title: "Look toward tomorrow" },
 ] as const;
 
+export type ExamenStep = (typeof examenSteps)[number]["id"];
+
 export const clock = (hour: number) => {
   const m = Math.round(hour * 4) * 15;
   const h = Math.floor(m / 60);

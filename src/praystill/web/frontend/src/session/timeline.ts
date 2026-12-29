@@ -1,12 +1,15 @@
-import { type Line, type Passage, type Voice, guides } from "../content";
+import { type ExamenStep, type Line, type Passage, type Voice, guides } from "../content";
 
 export type BellName = "Bowl" | "Chapel" | "Handbell";
 /** `guided` runs to the end by itself; `own` waits after each step for the person. */
 export type Pace = "guided" | "own";
 export type Settings = { minutes: number; bell: BellName; every: number };
 
-/** One thing that happens in a prayer. `step` is the part of the prayer it belongs to. */
-export type Cue = { step: string } & (
+/**
+ * One thing that happens in a prayer. `step` is the part of the prayer it belongs to, and `move`
+ * marks a stretch: the line that asks for it and the time to do it.
+ */
+export type Cue = { step: string; move?: boolean } & (
   | { kind: "bell" }
   | { kind: "say"; line: Line }
   | { kind: "read"; passage: Passage; gap: number }
@@ -66,12 +69,25 @@ export const oneWord = (voice: Voice = "male", guide = guides[voice]): Cue[] => 
   say("Return", guide.amen),
 ];
 
-export const examen = (voice: Voice = "male", guide = guides[voice]): Cue[] => [
-  bell("still"),
+const STRETCH = 10; // seconds to do a stretch, after it is described
+/** Each step of the examen can open with a gentle stretch or a posture for prayer. */
+const stretch = (on: boolean, step: ExamenStep, voice: Voice): Cue[] =>
+  on
+    ? [
+        { ...say(step, guides[voice][`move-${step}`]), move: true },
+        { step, kind: "silence", secs: STRETCH, short: 4, move: true },
+      ]
+    : [];
+
+export const examen = (voice: Voice = "male", stretches = false, guide = guides[voice]): Cue[] => [
+  { ...bell("still"), move: stretches },
+  ...stretch(stretches, "still", voice),
   say("still", guide["examen-still"]),
   quiet("still", 1, 5),
+  ...stretch(stretches, "thanks", voice),
   say("thanks", guide["examen-thanks"]),
   quiet("thanks", 1.5, 7),
+  ...stretch(stretches, "walk", voice),
   say("walk", guide["examen-walk"]),
   { step: "walk", kind: "silence", secs: 3, short: 1 },
   say("morning", guide.morning),
@@ -80,8 +96,10 @@ export const examen = (voice: Voice = "male", guide = guides[voice]): Cue[] => [
   quiet("midday", 1, 5),
   say("evening", guide.evening),
   quiet("evening", 1, 7),
+  ...stretch(stretches, "talk", voice),
   say("talk", guide["examen-talk"]),
   quiet("talk", 2, 8),
+  ...stretch(stretches, "ahead", voice),
   say("ahead", guide["examen-ahead"]),
   quiet("ahead", 1, 6),
   say("night", guide.amen),
@@ -89,18 +107,27 @@ export const examen = (voice: Voice = "male", guide = guides[voice]): Cue[] => [
 ];
 
 /** The examen at the person's own pace: one line a step, then the player waits in the pause. */
-export const examenAtOwnPace = (voice: Voice = "male", guide = guides[voice]): Cue[] => {
+export const examenAtOwnPace = (
+  voice: Voice = "male",
+  stretches = false,
+  guide = guides[voice],
+): Cue[] => {
   const wait = (step: string): Cue => ({ step, kind: "silence", secs: 4, short: 4 });
   return [
-    bell("still"),
+    { ...bell("still"), move: stretches },
+    ...stretch(stretches, "still", voice),
     say("still", guide["examen-still"]),
     wait("still"),
+    ...stretch(stretches, "thanks", voice),
     say("thanks", guide["examen-thanks"]),
     wait("thanks"),
+    ...stretch(stretches, "walk", voice),
     say("walk", guide["examen-walk"]),
     wait("walk"),
+    ...stretch(stretches, "talk", voice),
     say("talk", guide["examen-talk"]),
     wait("talk"),
+    ...stretch(stretches, "ahead", voice),
     say("ahead", guide["examen-ahead"]),
     wait("ahead"),
     say("night", guide.amen),

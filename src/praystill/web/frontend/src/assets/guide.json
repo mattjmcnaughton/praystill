@@ -89,6 +89,36 @@
       "at": 64.14,
       "dur": 3.639,
       "text": "What grace will you need? Ask for it now."
+    },
+    "move-still": {
+      "clip": "female/moves",
+      "at": 0.05,
+      "dur": 7.567,
+      "text": "Sit tall. Breathe in, and lift your shoulders. Breathe out, and let them fall."
+    },
+    "move-thanks": {
+      "clip": "female/moves",
+      "at": 8.217,
+      "dur": 4.4,
+      "text": "Open your hands, palms up, and rest them on your knees."
+    },
+    "move-walk": {
+      "clip": "female/moves",
+      "at": 13.218,
+      "dur": 4.524,
+      "text": "Turn gently to look over one shoulder, and then the other."
+    },
+    "move-talk": {
+      "clip": "female/moves",
+      "at": 18.342,
+      "dur": 3.829,
+      "text": "Lay one hand over your heart, and bow your head."
+    },
+    "move-ahead": {
+      "clip": "female/moves",
+      "at": 22.77,
+      "dur": 6.419,
+      "text": "Reach both arms up, as far as is comfortable. Then lower them slowly."
     }
   },
   "male": {
@@ -181,6 +211,36 @@
       "at": 0,
       "dur": 4.944,
       "text": "What grace will you need? Ask for it now."
+    },
+    "move-still": {
+      "clip": "male/moves",
+      "at": 0.05,
+      "dur": 7.637,
+      "text": "Sit tall. Breathe in, and lift your shoulders. Breathe out, and let them fall."
+    },
+    "move-thanks": {
+      "clip": "male/moves",
+      "at": 8.287,
+      "dur": 4.253,
+      "text": "Open your hands, palms up, and rest them on your knees."
+    },
+    "move-walk": {
+      "clip": "male/moves",
+      "at": 13.14,
+      "dur": 4.456,
+      "text": "Turn gently to look over one shoulder, and then the other."
+    },
+    "move-talk": {
+      "clip": "male/moves",
+      "at": 18.196,
+      "dur": 4.201,
+      "text": "Lay one hand over your heart, and bow your head."
+    },
+    "move-ahead": {
+      "clip": "male/moves",
+      "at": 22.997,
+      "dur": 6.229,
+      "text": "Reach both arms up, as far as is comfortable. Then lower them slowly."
     }
   }
 }

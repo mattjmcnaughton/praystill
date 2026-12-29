@@ -364,21 +364,25 @@ export const examenLengths = [5, 10, 15];
 
 export function SetUpExamen({
   pace,
+  stretches = false,
   settings,
   voice = "female",
   starting = false,
   error,
   onPace,
+  onStretches,
   onChange,
   onBegin,
   onBack,
 }: {
   pace: Pace;
+  stretches?: boolean;
   settings: Settings;
   voice?: Voice;
   starting?: boolean;
   error?: string | null;
   onPace?: (p: Pace) => void;
+  onStretches?: (on: boolean) => void;
   onChange?: (s: Settings) => void;
   onBegin?: () => void;
   onBack?: () => void;
@@ -395,7 +399,7 @@ export function SetUpExamen({
       <div className="space flex-1" />
       {pace === "guided" && (
         <Settle
-          cues={examen(voice)}
+          cues={examen(voice, stretches)}
           settings={settings}
           lengths={examenLengths}
           onChange={onChange}
@@ -417,6 +421,15 @@ export function SetUpExamen({
         ]}
         value={pace}
         onChange={onPace}
+      />
+      <Choice
+        label="Body"
+        options={[
+          ["still", "at rest"],
+          ["stretch", "gentle stretches"],
+        ]}
+        value={stretches ? "stretch" : "still"}
+        onChange={(body) => onStretches?.(body === "stretch")}
       />
       {error && <Note alert>{error}</Note>}
       <div className="mt-3">

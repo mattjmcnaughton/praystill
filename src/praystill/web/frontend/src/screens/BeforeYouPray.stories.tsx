@@ -39,7 +39,17 @@ function Word() {
 function BeforeExamen({ first }: { first: Pace }) {
   const [settings, setSettings] = useState(usual);
   const [pace, setPace] = useState(first);
-  return <SetUpExamen pace={pace} onPace={setPace} settings={settings} onChange={setSettings} />;
+  const [stretches, setStretches] = useState(false);
+  return (
+    <SetUpExamen
+      pace={pace}
+      onPace={setPace}
+      stretches={stretches}
+      onStretches={setStretches}
+      settings={settings}
+      onChange={setSettings}
+    />
+  );
 }
 
 export const ChooseAPassage: Story = { render: () => <ChoosePassage backend={fakeBackend()} /> };

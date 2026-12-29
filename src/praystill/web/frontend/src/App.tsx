@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { type Passage, examenSteps } from "./content";
+import { type ExamenStep, type Passage, examenSteps } from "./content";
 import type { Backend, PrayerIn, ServerPassage } from "./lib/backend";
 import { estimated, playable } from "./lib/backend";
 import {
@@ -13,7 +13,7 @@ import {
   fitted,
   words,
 } from "./screens/BeforeYouPray";
-import { Examen, type ExamenStep, GoodNight } from "./screens/Examen";
+import { Examen, GoodNight } from "./screens/Examen";
 import { Opening } from "./screens/Opening";
 import { Kept, Lectio, OneWord } from "./screens/Praying";
 import { History, SettingsScreen } from "./screens/Settings";
@@ -68,6 +68,7 @@ export function App({
   const [word, setWord] = useState(words[1]);
   const [hour, setHour] = useState(16.5);
   const [pace, setPace] = useState<Pace>("guided");
+  const [stretches, setStretches] = useState(false);
   const [marks, setMarks] = useState<number[]>([]);
   const [chosen, setChosen] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
@@ -183,7 +184,8 @@ export function App({
   }, [inPrayer, echo, kept, ready]);
 
   // At your own pace, the guide says its line and then waits for you.
-  const waiting = place === "examen" && pace === "own" && now?.cue.kind === "silence";
+  const waiting =
+    place === "examen" && pace === "own" && now?.cue.kind === "silence" && !now.cue.move;
   // biome-ignore lint/correctness/useExhaustiveDependencies: pause once on reaching the wait.
   useEffect(() => {
     if (waiting) player.pause(true);
@@ -330,6 +332,8 @@ export function App({
     return (
       <SetUpExamen
         pace={pace}
+        stretches={stretches}
+        onStretches={setStretches}
         settings={settings}
         voice={voice}
         starting={starting}
@@ -342,11 +346,11 @@ export function App({
           setMarks([]);
           setChosen(null);
           setHour(16.5);
-          const s = fitted(examen(voice), settings, examenLengths);
+          const s = fitted(examen(voice, stretches), settings, examenLengths);
           const plan =
             pace === "own"
-              ? layOut(examenAtOwnPace(voice), s)
-              : layOut(examen(voice), s, shortSilences);
+              ? layOut(examenAtOwnPace(voice, stretches), s)
+              : layOut(examen(voice, stretches), s, shortSilences);
           begin("examen", plan, s);
         }}
       />
@@ -366,6 +370,7 @@ export function App({
         step={step}
         pace={pace}
         part={at === "morning" || at === "midday" || at === "evening" ? at : undefined}
+        moving={now.cue.move}
         paused={controls.paused}
         onPause={controls.onPause}
         onEnd={controls.onEnd}
@@ -388,6 +393,9 @@ export function App({
           go("opening");
         }}
         onNext={() => {
+          // During a stretch, Next goes on to the step's question.
+          const question = player.timeline?.cues.find((c) => c.step === at && !c.move);
+          if (now.cue.move && question) return player.seek(question.start);
           if (i < 4) return jump(examenSteps[i + 1].id);
           // The guide's own Amen, then the bell. Pressing again skips them.
           if (at !== "night") return jump("night");
