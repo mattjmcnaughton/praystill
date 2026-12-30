@@ -17,7 +17,7 @@ class LectioStep(BaseModel):
 
 class WordStep(BaseModel):
     practice: Literal["word"] = "word"
-    minutes: Literal[5, 10, 20, 30] = 10
+    minutes: Literal[1, 5, 10, 15, 20, 30] = 10
     word: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=24)
     ] = "peace"

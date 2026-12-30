@@ -72,7 +72,7 @@ A routine is `{"name", "part": "morning" | "midday" | "night" | "any", "off",
 `off` for the part of the day, else one for `any`. `skipped_on` and `done_on` are
 the person's own dates. Each of up to eight steps is a practice with its
 settings: `lectio` (`minutes` 10, 15 or 20; `passage` `next` or `choose`),
-`word` (`minutes` 5, 10, 20 or 30; `word`), `examen` (`pace` `guided` or `own`,
+`word` (`minutes` 1, 5, 10, 15, 20 or 30; `word`), `examen` (`pace` `guided` or `own`,
 `stretches`, `minutes` 5, 10 or 15), `memorize` (`new`) or `read`.
 
 | Method | Path | Description |

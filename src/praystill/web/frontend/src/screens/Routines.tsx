@@ -15,7 +15,7 @@ import {
   Saved,
   Top,
 } from "../ui";
-import { words } from "./BeforeYouPray";
+import { wordLengths, words } from "./BeforeYouPray";
 
 const Sub = ({ children }: { children: string }) => (
   <p className="mt-3 max-w-[290px] text-[17px] leading-snug wide:mt-5 wide:max-w-[480px] wide:text-[21px]">
@@ -317,13 +317,8 @@ export function EditRoutine({
                 onChange={(word) => set({ word })}
               />
               <Choice
-                label="Length"
-                options={[
-                  [5, "5 min"],
-                  [10, "10"],
-                  [20, "20"],
-                  [30, "30"],
-                ]}
+                label="Minutes"
+                options={wordLengths.map((n) => [n, String(n)])}
                 value={step.minutes}
                 onChange={(minutes) => set({ minutes })}
               />

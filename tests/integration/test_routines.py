@@ -60,6 +60,7 @@ def test_everyone_starts_with_three_routines_they_can_change(world):  # noqa: F8
             "steps": [
                 {"practice": "lectio", "passage": "choose", "minutes": 15},
                 {"practice": "examen", "pace": "own"},
+                {"practice": "word", "minutes": 1, "word": "yes"},
             ],
         },
     )
@@ -72,6 +73,7 @@ def test_everyone_starts_with_three_routines_they_can_change(world):  # noqa: F8
         "stretches": False,
         "minutes": 10,
     }
+    assert made.json()["steps"][2]["minutes"] == 1
 
     assert author.delete(f"/api/routines/{routines[0]['id']}").status_code == 200
     names = [(r["name"], r["off"]) for r in author.get("/api/me").json()["routines"]]

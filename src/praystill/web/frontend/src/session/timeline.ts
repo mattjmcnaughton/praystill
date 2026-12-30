@@ -13,9 +13,17 @@ export type Cue = { step: string; move?: boolean } & (
   | { kind: "bell" }
   | { kind: "say"; line: Line }
   | { kind: "read"; passage: Passage; gap: number }
-  // A silence takes a share of the time left over, or a fixed number of seconds.
+  // A silence takes a share of the time left over, or a fixed number of seconds. With `upTo`,
+  // its share stops at that many seconds and the other silences take the rest.
   // `short` is what the mock plays instead. `bells` lets the interval bell ring in it.
-  | { kind: "silence"; share?: number; secs?: number; short: number; bells?: boolean }
+  | {
+      kind: "silence";
+      share?: number;
+      secs?: number;
+      upTo?: number;
+      short: number;
+      bells?: boolean;
+    }
 );
 export type Placed = Cue & { start: number; dur: number };
 export type Sound = { start: number } & (
@@ -65,7 +73,8 @@ export const oneWord = (voice: Voice = "male", guide = guides[voice]): Cue[] => 
   quiet("Rest", 1, 16, true),
   bell("Return"),
   say("Return", guide.return),
-  { step: "Return", kind: "silence", secs: 120, short: 5 },
+  // Two minutes, or half the silence in a prayer too short for that.
+  { step: "Return", kind: "silence", share: 1, upTo: 120, short: 5 },
   say("Return", guide.amen),
 ];
 
@@ -163,16 +172,24 @@ export function layOut(cues: Cue[], settings: Settings, short = false): Timeline
     return c.secs ?? 0;
   };
   const spoken = cues.reduce((sum, c) => sum + fixed(c), 0);
-  const shares = cues.reduce((sum, c) => sum + (c.kind === "silence" ? (c.share ?? 0) : 0), 0);
+  const share = (c: Cue) => (c.kind === "silence" ? (c.share ?? 0) : 0);
+  const shares = cues.reduce((sum, c) => sum + share(c), 0);
   const left = settings.minutes * 60 - spoken;
   if (!short && left <= 0) throw new Error("The spoken parts are longer than the prayer");
+  const capped = (c: Cue) =>
+    c.kind === "silence" && c.upTo !== undefined
+      ? Math.min(c.upTo, (left * share(c)) / shares)
+      : undefined;
+  const capping = cues.filter((c) => capped(c) !== undefined);
+  const spare = left - capping.reduce((sum, c) => sum + (capped(c) ?? 0), 0);
+  const free = shares - capping.reduce((sum, c) => sum + share(c), 0);
 
   let t = 0;
   const placed: Placed[] = [];
   const sounds: Sound[] = [];
   for (const c of cues) {
-    const dur =
-      fixed(c) + (!short && c.kind === "silence" ? (left * (c.share ?? 0)) / (shares || 1) : 0);
+    const extra = short ? 0 : (capped(c) ?? (spare * share(c)) / (free || 1));
+    const dur = fixed(c) + extra;
     placed.push({ ...c, start: t, dur });
     if (c.kind === "bell") sounds.push({ start: t, bell: true });
     if (c.kind === "say")

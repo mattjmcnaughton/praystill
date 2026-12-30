@@ -140,7 +140,7 @@ export function Landing({
             Also called centering prayer. Choose one word, rest in silence with God, and touch the
             wall to ring a bell when your mind wanders.
           </p>
-          <p className="mt-3 text-[16px] text-dim">10, 20 or 30 minutes.</p>
+          <p className="mt-3 text-[16px] text-dim">1 to 30 minutes.</p>
         </Way>
 
         <Way

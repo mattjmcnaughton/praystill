@@ -247,7 +247,7 @@ function Settle({
   return (
     <>
       <p className="mb-2 text-[15px]">
-        About {minutes} minutes of silence, {rung} bells.
+        About {minutes} minute{minutes === 1 ? "" : "s"} of silence, {rung} bells.
       </p>
       <Choice
         label="Minutes"
@@ -360,7 +360,7 @@ export function SetUpLectio({
 }
 
 export const words = ["Jesus", "peace", "mercy", "yes"];
-export const wordLengths = [5, 10, 20, 30];
+export const wordLengths = [1, 5, 10, 15, 20, 30];
 
 export function SetUpWord({
   word,

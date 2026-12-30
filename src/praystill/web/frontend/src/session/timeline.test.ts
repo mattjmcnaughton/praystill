@@ -31,6 +31,23 @@ describe("layOut", () => {
     expect(layOut(oneWord(), at(20)).total).toBeCloseTo(1200);
   });
 
+  it("closes the one-word prayer with two minutes of silence, or half of it in one minute", () => {
+    const closing = (t: ReturnType<typeof layOut>) =>
+      t.cues.filter((c) => c.kind === "silence").map((c) => c.dur);
+    for (const voice of ["female", "male"] as const) {
+      for (const minutes of [5, 30]) {
+        const t = layOut(oneWord(voice), at(minutes));
+        expect(t.total).toBeCloseTo(minutes * 60);
+        expect(closing(t)[1]).toBeCloseTo(120);
+      }
+      const one = layOut(oneWord(voice), at(1));
+      const [rest, close] = closing(one);
+      expect(one.total).toBeCloseTo(60);
+      expect(rest).toBeGreaterThan(10);
+      expect(close).toBeCloseTo(rest);
+    }
+  });
+
   it("gives the examen at your own pace one spoken line and one wait per step", () => {
     const { cues, total } = layOut(examenAtOwnPace(), at(5));
     const order = (kind: string) => cues.filter((c) => c.kind === kind).map((c) => c.step);
