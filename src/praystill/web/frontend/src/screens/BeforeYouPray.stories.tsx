@@ -10,7 +10,6 @@ import {
   SetUpExamen,
   SetUpLectio,
   SetUpWord,
-  words,
 } from "./BeforeYouPray";
 
 export default { title: "Screens/Before you pray" } satisfies Meta;
@@ -32,7 +31,7 @@ function Lectio({ status = "ready" as RecordStatus, i = 0, error = "" }) {
 }
 function Word() {
   const [settings, setSettings] = useState({ ...usual, minutes: 20, every: 5 });
-  const [word, setWord] = useState(words[1]);
+  const [word, setWord] = useState("peace");
   return <SetUpWord word={word} onWord={setWord} settings={settings} onChange={setSettings} />;
 }
 

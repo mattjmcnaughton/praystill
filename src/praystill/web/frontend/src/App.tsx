@@ -24,7 +24,6 @@ import {
   examenLengths,
   fitted,
   wordLengths,
-  words,
 } from "./screens/BeforeYouPray";
 import { AgentsScreen } from "./screens/Agents";
 import { Companion } from "./screens/Companion";
@@ -121,7 +120,7 @@ export function App({
   const [passageId, setPassageId] = useState<number | null>(null);
   const [group, setGroup] = useState<string | null>(null);
   const [kept, setKept] = useState<number | null>(null);
-  const [word, setWord] = useState(words[1]);
+  const [word, setWord] = useState("peace");
   const [hour, setHour] = useState(16.5);
   const [pace, setPace] = useState<Pace>("guided");
   const [stretches, setStretches] = useState(false);

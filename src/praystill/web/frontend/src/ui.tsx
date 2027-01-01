@@ -125,19 +125,23 @@ export function Choice<T extends string | number>({
   onChange,
 }: { label: string; options: [T, string][]; value: T; onChange?: (v: T) => void }) {
   return (
-    <fieldset className="flex items-center border-t border-rule">
-      <legend className="float-left w-[92px] shrink-0 text-[15px] text-dim">{label}</legend>
-      {options.map(([v, text]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={v === value}
-          onClick={() => onChange?.(v)}
-          className="mr-4 min-h-[46px] last:mr-0 min-w-6 text-left text-[16px] text-dim underline-offset-[6px] hover:text-ink aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:underline aria-pressed:decoration-[1.5px]"
-        >
-          {text}
-        </button>
-      ))}
+    <fieldset className="flex items-start border-t border-rule">
+      <legend className="float-left w-[92px] shrink-0 text-[15px] leading-[46px] text-dim">
+        {label}
+      </legend>
+      <div className="flex flex-1 flex-wrap">
+        {options.map(([v, text]) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={v === value}
+            onClick={() => onChange?.(v)}
+            className="mr-4 min-h-[46px] last:mr-0 min-w-6 text-left text-[16px] text-dim underline-offset-[6px] hover:text-ink aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:underline aria-pressed:decoration-[1.5px]"
+          >
+            {text}
+          </button>
+        ))}
+      </div>
     </fieldset>
   );
 }

@@ -359,7 +359,19 @@ export function SetUpLectio({
   );
 }
 
-export const words = ["Jesus", "peace", "mercy", "yes"];
+/** Words of the Christian contemplative tradition: names of God, scripture's own Aramaic, and the plain words of The Cloud of Unknowing. */
+export const words = [
+  "Jesus",
+  "Abba",
+  "Spirit",
+  "God",
+  "love",
+  "peace",
+  "mercy",
+  "grace",
+  "yes",
+  "Maranatha",
+];
 export const wordLengths = [1, 5, 10, 15, 20, 30];
 
 export function SetUpWord({
