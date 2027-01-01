@@ -67,14 +67,30 @@ export const lectio = (passage: Passage, voice: Voice = "male"): Cue[] => {
   ];
 };
 
-export const oneWord = (voice: Voice = "male", guide = guides[voice]): Cue[] => [
+/** Where contemplative prayer reads its passage: not at all, before the word, after it, or both. */
+export type Scripture = "none" | "begin" | "end" | "both";
+
+/** The passage is read once, then a few seconds of quiet let it settle. */
+const scripture = (step: string, passage: Passage): Cue[] => [
+  { step, kind: "read", passage, gap: 1 },
+  { step, kind: "silence", secs: 5, short: 2 },
+];
+
+export const oneWord = (
+  voice: Voice = "male",
+  passage: Passage | null = null,
+  at: Scripture = "none",
+  guide = guides[voice],
+): Cue[] => [
   bell("Begin"),
+  ...(passage && (at === "begin" || at === "both") ? scripture("Open", passage) : []),
   say("Begin", guide.word),
   quiet("Rest", 1, 16, true),
   bell("Return"),
   say("Return", guide.return),
   // Two minutes, or half the silence in a prayer too short for that.
   { step: "Return", kind: "silence", share: 1, upTo: 120, short: 5 },
+  ...(passage && (at === "end" || at === "both") ? scripture("Close", passage) : []),
   say("Return", guide.amen),
 ];
 

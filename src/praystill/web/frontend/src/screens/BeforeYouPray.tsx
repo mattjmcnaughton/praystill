@@ -7,6 +7,7 @@ import {
   type BellName,
   type Cue,
   type Pace,
+  type Scripture,
   type Settings,
   examen,
   layOut,
@@ -30,6 +31,7 @@ export function ChoosePassage({
   onChosen,
   onOther,
   onBack,
+  practice = "Lectio divina",
 }: {
   backend: Backend;
   group?: string | null;
@@ -39,6 +41,8 @@ export function ChoosePassage({
   /** Choose any verses. Left out for guests, who pray only with what is recorded. */
   onOther?: () => void;
   onBack?: () => void;
+  /** The prayer the passage is for, named at the top. */
+  practice?: string;
 }) {
   const list = useQuery({ queryKey: ["passages"], queryFn: backend.passages });
   const choose = useMutation({ mutationFn: backend.choose, onSuccess: onChosen });
@@ -51,7 +55,7 @@ export function ChoosePassage({
   if (open)
     return (
       <Screen light={{ hour: 7.4 }}>
-        <Top left="Lectio divina" />
+        <Top left={practice} />
         <Heading>{open.name}</Heading>
         <div className="space min-h-6 flex-1" />
         <div key={open.name} className={scroll}>
@@ -73,7 +77,7 @@ export function ChoosePassage({
 
   return (
     <Screen light={{ hour: 7.4 }}>
-      <Top left="Lectio divina" />
+      <Top left={practice} />
       <Heading>Choose a passage</Heading>
       <div className="space flex-1" />
       {list.isError && <Note alert>The passages already recorded could not be loaded.</Note>}
@@ -110,10 +114,12 @@ export function PickVerses({
   backend,
   onChosen,
   onBack,
+  practice = "Lectio divina",
 }: {
   backend: Backend;
   onChosen?: (p: ServerPassage) => void;
   onBack?: () => void;
+  practice?: string;
 }) {
   const [book, setBook] = useState("PSA");
   const [chapter, setChapter] = useState(23);
@@ -142,7 +148,7 @@ export function PickVerses({
 
   return (
     <Screen light={{ hour: 7.5 }}>
-      <Top left="Lectio divina" />
+      <Top left={practice} />
       <Heading>Choose verses</Heading>
       <div className="mt-5 min-h-0 flex-1 overflow-y-auto text-[17px] leading-[1.45] wide:mt-8 wide:max-w-[min(620px,calc(100%-460px))] wide:text-[21px]">
         {verses.isError && <Note alert>This chapter could not be loaded.</Note>}
@@ -286,6 +292,60 @@ function Settle({
  */
 export type RecordStatus = "ready" | "new" | "recording" | "needs-key" | "unavailable";
 
+/**
+ * What a passage's recording allows: Begin once it is heard in your voice, otherwise the way to
+ * record it once.
+ */
+function Recorded({
+  passage,
+  status,
+  voice,
+  starting,
+  error,
+  onRecord,
+  onBegin,
+  onSettings,
+}: {
+  passage: Passage | null;
+  status: RecordStatus;
+  voice: Voice;
+  starting: boolean;
+  error?: string | null;
+  onRecord?: () => void;
+  onBegin?: () => void;
+  onSettings?: () => void;
+}) {
+  const reader = voice === "female" ? "the woman’s voice" : "the man’s voice";
+  const letters = passage?.phrases.reduce((n, p) => n + p.text.length + 4, 0) ?? 0;
+  const cents = Math.max(1, Math.round(letters * 0.008));
+  return (
+    <>
+      {status === "new" && (
+        <Note>
+          Not yet heard in {reader}. Recording it once costs about {cents}¢ from your OpenRouter
+          key, then it is saved for everyone.
+        </Note>
+      )}
+      {status === "needs-key" && (
+        <Note>New passages are recorded once, with your own OpenRouter key.</Note>
+      )}
+      {status === "unavailable" && <Note>New passages cannot be recorded on this server yet.</Note>}
+      {error && <Note alert>{error}</Note>}
+      <div className="mt-3">
+        {status === "ready" && (
+          <Button onClick={onBegin} disabled={starting}>
+            {starting ? "Preparing the prayer…" : "Begin"}
+          </Button>
+        )}
+        {status === "recording" && <Button disabled>Recording this passage once</Button>}
+        {status === "new" && <Button onClick={onRecord}>Record this passage</Button>}
+        {status === "needs-key" && <Button onClick={onSettings}>Add your OpenRouter key</Button>}
+        {status === "unavailable" && <Button disabled>Begin</Button>}
+      </div>
+    </>
+  );
+}
+
 export function SetUpLectio({
   passage,
   settings,
@@ -311,9 +371,6 @@ export function SetUpLectio({
   onBack?: () => void;
   onSettings?: () => void;
 }) {
-  const reader = voice === "female" ? "the woman’s voice" : "the man’s voice";
-  const letters = passage?.phrases.reduce((n, p) => n + p.text.length + 4, 0) ?? 0;
-  const cents = Math.max(1, Math.round(letters * 0.008));
   return (
     <Screen light={{ hour: 7.6 }}>
       <Top left="Lectio divina" />
@@ -330,28 +387,16 @@ export function SetUpLectio({
           onChange={onChange}
         />
       )}
-      {status === "new" && (
-        <Note>
-          Not yet heard in {reader}. Recording it once costs about {cents}¢ from your OpenRouter
-          key, then it is saved for everyone.
-        </Note>
-      )}
-      {status === "needs-key" && (
-        <Note>New passages are recorded once, with your own OpenRouter key.</Note>
-      )}
-      {status === "unavailable" && <Note>New passages cannot be recorded on this server yet.</Note>}
-      {error && <Note alert>{error}</Note>}
-      <div className="mt-3">
-        {status === "ready" && (
-          <Button onClick={onBegin} disabled={starting}>
-            {starting ? "Preparing the prayer…" : "Begin"}
-          </Button>
-        )}
-        {status === "recording" && <Button disabled>Recording this passage once</Button>}
-        {status === "new" && <Button onClick={onRecord}>Record this passage</Button>}
-        {status === "needs-key" && <Button onClick={onSettings}>Add your OpenRouter key</Button>}
-        {status === "unavailable" && <Button disabled>Begin</Button>}
-      </div>
+      <Recorded
+        passage={passage}
+        status={status}
+        voice={voice}
+        starting={starting}
+        error={error}
+        onRecord={onRecord}
+        onBegin={onBegin}
+        onSettings={onSettings}
+      />
       <Bar>
         <BarButton onClick={onBack}>Back</BarButton>
       </Bar>
@@ -374,42 +419,98 @@ export const words = [
 ];
 export const wordLengths = [1, 5, 10, 15, 20, 30];
 
+export const scriptures: [Scripture, string][] = [
+  ["none", "none"],
+  ["begin", "begin"],
+  ["end", "end"],
+  ["both", "both"],
+];
+
+/**
+ * `scripture` is where a passage is read; `passage` is that passage, once it has loaded, and
+ * `status` its recording in your voice.
+ */
 export function SetUpWord({
   word,
   settings,
+  scripture = "none",
+  passage = null,
+  status = "ready",
   voice = "female",
   starting = false,
   error,
   onWord,
   onChange,
+  onScripture,
+  onPassage,
+  onRecord,
+  onSettings,
   onBegin,
   onBack,
 }: {
   word: string;
   settings: Settings;
+  scripture?: Scripture;
+  passage?: Passage | null;
+  status?: RecordStatus;
   voice?: Voice;
   starting?: boolean;
   error?: string | null;
   onWord?: (w: string) => void;
   onChange?: (s: Settings) => void;
+  onScripture?: (s: Scripture) => void;
+  /** Choose another passage. */
+  onPassage?: () => void;
+  onRecord?: () => void;
+  onSettings?: () => void;
   onBegin?: () => void;
   onBack?: () => void;
 }) {
+  const reads = scripture !== "none";
+  const noted = (reads && status !== "ready" && status !== "recording") || !!error;
   return (
     <Screen light={{ hour: 9 }}>
       <Top left="Contemplative prayer" />
-      <p className="mt-16 text-[52px] font-light leading-none tracking-[-0.02em] wide:text-[96px]">
+      {/* A phone as short as an iPhone SE needs the room for the choices below. */}
+      <p className="mt-16 text-[52px] font-light leading-none tracking-[-0.02em] [@media(max-height:720px)]:mt-3 [@media(max-height:720px)]:text-[42px] wide:text-[96px]">
         {word}
       </p>
+      {reads && (
+        <p className="mt-3 text-[17px] [@media(max-height:720px)]:mt-1 wide:mt-5 wide:text-[21px]">
+          with{" "}
+          <button
+            type="button"
+            onClick={onPassage}
+            className="-my-3 py-3 font-semibold underline decoration-[1.5px] underline-offset-[6px]"
+          >
+            {passage?.ref ?? "…"}
+          </button>
+        </p>
+      )}
       <div className="space flex-1" />
-      <Settle cues={oneWord(voice)} settings={settings} lengths={wordLengths} onChange={onChange} />
-      <Choice label="Word" options={words.map((w) => [w, w])} value={word} onChange={onWord} />
-      {error && <Note alert>{error}</Note>}
-      <div className="mt-3">
-        <Button onClick={onBegin} disabled={starting}>
-          {starting ? "Preparing the prayer…" : "Begin"}
-        </Button>
+      {/* Fits an iPhone SE. A note below makes the choices scroll, fading at the foot. */}
+      <div
+        className={`min-h-0 overflow-y-auto ${noted ? "pb-4 [mask-image:linear-gradient(#000_calc(100%-3rem),transparent)]" : ""}`}
+      >
+        <Settle
+          cues={oneWord(voice, passage, scripture)}
+          settings={settings}
+          lengths={wordLengths}
+          onChange={onChange}
+        />
+        <Choice label="Word" options={words.map((w) => [w, w])} value={word} onChange={onWord} />
+        <Choice label="Scripture" options={scriptures} value={scripture} onChange={onScripture} />
       </div>
+      <Recorded
+        passage={passage}
+        status={reads ? status : "ready"}
+        voice={voice}
+        starting={starting || (reads && !passage)}
+        error={error}
+        onRecord={onRecord}
+        onBegin={onBegin}
+        onSettings={onSettings}
+      />
       <Bar>
         <BarButton onClick={onBack}>Back</BarButton>
       </Bar>

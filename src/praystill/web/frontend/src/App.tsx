@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { type ExamenStep, type Passage, alone, clock, examenSteps } from "./content";
+import { type ExamenStep, type Passage, alone, clock, examenSteps, starters } from "./content";
 import type {
   Backend,
   Me,
@@ -48,6 +48,7 @@ import { usePushLifecycle } from "./lib/push";
 import { touch } from "./session/sound";
 import {
   type Pace,
+  type Scripture,
   type Settings,
   examen,
   examenAtOwnPace,
@@ -90,6 +91,8 @@ const blank: RoutineIn = {
   done_on: null,
   steps: [],
 };
+// Contemplative prayer's passage until another is chosen: short, and about a quieted soul.
+const QUIETED = starters.flatMap((g) => g.passages).find((p) => p.ref === "Psalm 131");
 const PARTS_OF_DAY: Record<string, number> = { walk: 16.5, morning: 8, midday: 12.5, evening: 18 };
 // A prayer ended sooner than this is not saved.
 const WORTH_SAVING = 60_000;
@@ -121,6 +124,10 @@ export function App({
   const [group, setGroup] = useState<string | null>(null);
   const [kept, setKept] = useState<number | null>(null);
   const [word, setWord] = useState("peace");
+  const [scripture, setScripture] = useState<Scripture>("none");
+  const [wordPassageId, setWordPassageId] = useState<number | null>(null);
+  // Who the passage chooser is choosing for.
+  const [choosingFor, setChoosingFor] = useState<"lectio" | "word">("lectio");
   const [hour, setHour] = useState(16.5);
   const [pace, setPace] = useState<Pace>("guided");
   const [stretches, setStretches] = useState(false);
@@ -189,6 +196,49 @@ export function App({
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["passages"] }),
   });
 
+  /** Whether a passage can be prayed in your voice, or what recording it needs. */
+  const statusOf = (id: number | null, data: ServerPassage | undefined) =>
+    data && playable(data)
+      ? "ready"
+      : (record.isPending && record.variables === id) || data?.recording?.status === "recording"
+        ? "recording"
+        : !me.data?.keys_enabled
+          ? "unavailable"
+          : !me.data?.model_key_hint
+            ? "needs-key"
+            : "new";
+
+  // The passage contemplative prayer opens or closes with.
+  const wordServer = useQuery({
+    queryKey: ["passage", wordPassageId, voice],
+    queryFn: () => backend.passage(wordPassageId as number),
+    enabled: wordPassageId !== null,
+    refetchInterval: (q) => (q.state.data?.recording?.status === "recording" ? 3000 : false),
+  });
+  const wordReady = wordServer.data ? playable(wordServer.data) : null;
+  const chooseQuieted = useMutation({
+    mutationFn: () => {
+      if (!QUIETED) throw new Error("Choose a passage.");
+      const { book, chapter, first, last } = QUIETED;
+      return backend.choose({ book, chapter, first, last });
+    },
+    onSuccess: (p) => {
+      keep(p);
+      setWordPassageId(p.id);
+    },
+  });
+  const chooseFor = (who: "lectio" | "word") => {
+    setChoosingFor(who);
+    setGroup(null);
+    go("choose");
+  };
+  /** A passage chosen for the prayer the chooser was opened for. */
+  const chosenPassage = (id: number) => {
+    if (choosingFor === "lectio") return open(id);
+    setWordPassageId(id);
+    go("word");
+  };
+
   // Each prayer is saved once it ends, finished or not.
   const save = useMutation({
     mutationFn: (prayer: PrayerIn) => backend.savePrayer(prayer),
@@ -249,6 +299,7 @@ export function App({
   };
   const open = (id: number, from: Place = "choose") => {
     setLectioFrom(from);
+    setChoosingFor("lectio");
     setPassageId(id);
     setKept(null);
     record.reset();
@@ -366,10 +417,7 @@ export function App({
       );
     } else if (step.practice === "lectio") {
       const p = step.passage === "next" ? nextPassage.data : undefined;
-      if (!p) {
-        setGroup(null);
-        return go("choose");
-      }
+      if (!p) return chooseFor("lectio");
       keep(p);
       open(p.id, "opening");
       const ready = playable(p);
@@ -708,12 +756,13 @@ export function App({
         backend={backend}
         group={group}
         onGroup={setGroup}
-        onBack={() => leave("skipped")}
+        practice={choosingFor === "word" ? "Contemplative prayer" : undefined}
+        onBack={() => (choosingFor === "word" ? go("word") : leave("skipped"))}
         onOther={guest ? undefined : () => go("pick")}
-        onChoose={open}
+        onChoose={chosenPassage}
         onChosen={(p) => {
           keep(p);
-          open(p.id);
+          chosenPassage(p.id);
         }}
       />
     );
@@ -722,10 +771,11 @@ export function App({
     return (
       <PickVerses
         backend={backend}
+        practice={choosingFor === "word" ? "Contemplative prayer" : undefined}
         onBack={() => go("choose")}
         onChosen={(p) => {
           keep(p);
-          open(p.id);
+          chosenPassage(p.id);
         }}
       />
     );
@@ -742,20 +792,11 @@ export function App({
     );
 
   if (place === "lectio") {
-    const status = ready
-      ? "ready"
-      : record.isPending || server.data?.recording?.status === "recording"
-        ? "recording"
-        : !me.data?.keys_enabled
-          ? "unavailable"
-          : !me.data?.model_key_hint
-            ? "needs-key"
-            : "new";
     return (
       <SetUpLectio
         passage={passage}
         settings={settings}
-        status={status}
+        status={statusOf(passageId, server.data)}
         voice={voice}
         starting={starting}
         error={
@@ -781,26 +822,47 @@ export function App({
   if (place === "kept" && passage)
     return <Kept passage={passage} kept={kept} saved={saved} onDone={() => go("opening")} />;
 
-  if (place === "word")
+  if (place === "word") {
+    const reads = scripture !== "none";
     return now ? (
-      <OneWord word={word} {...now} {...controls} />
+      <OneWord word={word} passage={reads ? wordReady : null} {...now} {...controls} />
     ) : (
       <SetUpWord
         word={word}
         settings={settings}
+        scripture={scripture}
+        passage={wordServer.data ? estimated(wordServer.data) : null}
+        status={statusOf(wordPassageId, wordServer.data)}
         voice={voice}
         starting={starting}
-        error={startError}
+        error={
+          (reads &&
+            ((record.variables === wordPassageId ? record.error?.message : undefined) ??
+              chooseQuieted.error?.message ??
+              (wordServer.isError ? "This passage could not be opened." : null))) ||
+          startError
+        }
         onWord={setWord}
         onChange={change}
+        onScripture={(s) => {
+          setScripture(s);
+          if (s !== "none" && wordPassageId === null && !chooseQuieted.isPending)
+            chooseQuieted.mutate();
+        }}
+        onPassage={() => chooseFor("word")}
+        onRecord={() => wordPassageId !== null && record.mutate(wordPassageId)}
+        onSettings={() => openSettings("word")}
         onBack={() => leave("skipped")}
         onBegin={() => {
+          if (reads && !wordReady) return;
           touch.wake();
-          const s = fitted(oneWord(voice), settings, wordLengths);
-          begin("word", layOut(oneWord(voice), s, shortSilences), s);
+          const cues = oneWord(voice, wordReady, scripture);
+          const s = fitted(cues, settings, wordLengths);
+          begin("word", layOut(cues, s, shortSilences), s);
         }}
       />
     );
+  }
 
   if (place === "examen" && !now)
     return (
@@ -895,10 +957,7 @@ export function App({
     );
 
   const choosePractice = (p: PrayerIn["practice"]) => {
-    if (p === "lectio") {
-      setGroup(null);
-      return go("choose");
-    }
+    if (p === "lectio") return chooseFor("lectio");
     go(p);
   };
   if (guest) return <Landing {...guest} onChoose={choosePractice} />;

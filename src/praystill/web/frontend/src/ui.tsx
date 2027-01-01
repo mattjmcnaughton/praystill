@@ -136,7 +136,7 @@ export function Choice<T extends string | number>({
             type="button"
             aria-pressed={v === value}
             onClick={() => onChange?.(v)}
-            className="mr-4 min-h-[46px] last:mr-0 min-w-6 text-left text-[16px] text-dim underline-offset-[6px] hover:text-ink aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:underline aria-pressed:decoration-[1.5px]"
+            className="mr-3.5 min-h-[46px] last:mr-0 min-w-6 text-left text-[16px] text-dim underline-offset-[6px] hover:text-ink aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:underline aria-pressed:decoration-[1.5px]"
           >
             {text}
           </button>

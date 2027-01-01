@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { passages } from "../content";
 import { fakeBackend } from "../lib/fakeBackend";
-import type { Pace, Settings } from "../session/timeline";
+import type { Pace, Scripture, Settings } from "../session/timeline";
 import {
   ChoosePassage,
   PickVerses,
@@ -29,10 +29,22 @@ function Lectio({ status = "ready" as RecordStatus, i = 0, error = "" }) {
     />
   );
 }
-function Word() {
+function Word({ first = "none" as Scripture, status = "ready" as RecordStatus }) {
   const [settings, setSettings] = useState({ ...usual, minutes: 20, every: 5 });
   const [word, setWord] = useState("peace");
-  return <SetUpWord word={word} onWord={setWord} settings={settings} onChange={setSettings} />;
+  const [scripture, setScripture] = useState(first);
+  return (
+    <SetUpWord
+      word={word}
+      onWord={setWord}
+      settings={settings}
+      onChange={setSettings}
+      scripture={scripture}
+      onScripture={setScripture}
+      passage={passages[2]}
+      status={status}
+    />
+  );
 }
 
 function BeforeExamen({ first }: { first: Pace }) {
@@ -71,5 +83,11 @@ export const LectioRecordingFailed: Story = {
   render: () => <Lectio status="new" i={3} error="Your OpenRouter account is out of credit." />,
 };
 export const ContemplativePrayer: Story = { render: () => <Word /> };
+/** A passage read before the word and after it. */
+export const ContemplativePrayerWithScripture: Story = { render: () => <Word first="both" /> };
+/** The passage is recorded once in your voice, as for lectio. */
+export const ContemplativePrayerPassageNew: Story = {
+  render: () => <Word first="begin" status="new" />,
+};
 export const ExamenHandsFree: Story = { render: () => <BeforeExamen first="guided" /> };
 export const ExamenAtOwnPace: Story = { render: () => <BeforeExamen first="own" /> };

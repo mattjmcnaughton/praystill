@@ -48,6 +48,31 @@ describe("layOut", () => {
     }
   });
 
+  it("reads contemplative prayer's passage before the word, after it, or both", () => {
+    const passage = passages[1];
+    const steps = (t: ReturnType<typeof layOut>) =>
+      t.cues.map((c) => (c.kind === "read" ? "passage" : c.kind === "say" ? c.line.text : null));
+    const word = "Close your eyes. Bring your word to mind, as a quiet yes to God.";
+    const order = (where: "none" | "begin" | "end" | "both") => {
+      const t = layOut(oneWord("female", passage, where), at(15));
+      expect(t.total).toBeCloseTo(900);
+      return steps(t).filter(Boolean);
+    };
+    const begins = order("begin");
+    expect(begins.slice(0, 2)).toEqual(["passage", word]);
+    expect(begins.filter((s) => s === "passage")).toHaveLength(1);
+    const ends = order("end");
+    expect(ends.slice(-2)).toEqual(["passage", "Amen."]);
+    expect(ends.filter((s) => s === "passage")).toHaveLength(1);
+    const both = order("both");
+    expect([both[0], both.at(-2)]).toEqual(["passage", "passage"]);
+    expect(order("none")).not.toContain("passage");
+    // Without a passage, choosing where to read it changes nothing.
+    expect(layOut(oneWord("female", null, "both"), at(15)).cues).toEqual(
+      layOut(oneWord("female"), at(15)).cues,
+    );
+  });
+
   it("gives the examen at your own pace one spoken line and one wait per step", () => {
     const { cues, total } = layOut(examenAtOwnPace(), at(5));
     const order = (kind: string) => cues.filter((c) => c.kind === kind).map((c) => c.step);

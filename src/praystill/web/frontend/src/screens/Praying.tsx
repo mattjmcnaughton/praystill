@@ -126,9 +126,13 @@ export function Kept({
   );
 }
 
-/** Contemplative prayer: the word is there to begin with, then only the light. */
+/**
+ * Contemplative prayer: the word is there to begin with, then only the light. A passage read
+ * to open or close the prayer appears phrase by phrase, and stays while it settles.
+ */
 export function OneWord({
   word,
+  passage,
   cue,
   into = 0,
   through,
@@ -136,6 +140,7 @@ export function OneWord({
   ...controls
 }: {
   word: string;
+  passage?: PassageData | null;
   cue: Placed;
   into?: number;
   through: number;
@@ -143,10 +148,17 @@ export function OneWord({
 } & Controls) {
   const resting = cue.step === "Rest";
   const showWord = resting && into < 6;
+  const reading = passage && (cue.step === "Open" || cue.step === "Close") ? passage : null;
+  const begun = cue.kind === "read" ? phrasesBegun(cue, into) : undefined;
   return (
     <Screen light={{ through }}>
-      <Top left="Contemplative prayer" right={controls.context} />
-      {resting ? (
+      <Top left={reading ? reading.ref : "Contemplative prayer"} right={controls.context} />
+      {reading ? (
+        <>
+          <Passage phrases={reading.phrases} shown={begun} begun={begun} />
+          <div className="space flex-1" />
+        </>
+      ) : resting ? (
         <TouchWall onRing={onRing}>
           <span
             className={`text-[52px] font-light leading-none tracking-[-0.02em] wide:text-[96px] transition-opacity duration-[3000ms] motion-reduce:transition-none ${showWord ? "" : "opacity-0"}`}

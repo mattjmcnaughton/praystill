@@ -54,6 +54,26 @@ describe("choosing a lectio passage", () => {
   });
 });
 
+describe("contemplative prayer with scripture", () => {
+  it("opens with Psalm 131 until you choose another passage, recorded once like any other", async () => {
+    renderApp();
+    await press(/^Contemplative prayer/);
+    expect(screen.queryByRole("button", { name: "Psalm 131" })).toBeNull();
+    await press("begin");
+
+    expect(await screen.findByRole("button", { name: "Psalm 131" })).toBeVisible();
+    await press("Record this passage");
+    expect(await screen.findByRole("button", { name: "Begin" })).toBeEnabled();
+
+    // Choosing another passage comes back here, not to lectio.
+    await press("Psalm 131");
+    await press(/^Words of Jesus/);
+    await press(/^Rest for the weary/);
+    expect(await screen.findByRole("button", { name: "Matthew 11:28–30" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "begin" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
 describe("someone who is not signed in", () => {
   it("can choose a starter passage but no other verses, and comes back to the landing page", async () => {
     renderApp(undefined, {});
